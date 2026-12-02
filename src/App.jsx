@@ -3,7 +3,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Home from './pages/Home';
 import DestinationDetail from './pages/DestinationDetail';
-import Planner from './pages/planner';
+import Planner from './pages/Planner';
 import Saved from './pages/Saved';
 import AiAssistant from './pages/AiAssistant';
 
