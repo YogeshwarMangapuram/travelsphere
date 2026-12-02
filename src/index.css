@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+@theme {
+  --color-forest: #123D35;
+  --color-forest-dark: #0B2621;
+  --color-ivory: #F6F4EE;
+  --color-sand: #DDAA62;
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+}
+
+body {
+  background-color: #F6F4EE;
+  color: #123D35;
+  font-family: var(--font-sans);
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+}
