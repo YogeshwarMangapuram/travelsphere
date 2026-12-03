@@ -1,3 +1,4 @@
+cat << 'EOF' > src/data/destinations.js
 export const CATEGORIES = ['All', 'Heritage', 'Temples', 'Nature', 'Wildlife', 'Food & Culture'];
 
 export const DESTINATIONS = [
@@ -204,3 +205,116 @@ export const DESTINATIONS = [
     summary:
       'Landscaped 15-acre rock garden close to Bhadrakali Temple, famous for its synchronized musical fountain and illuminated granite formations.',
     history:
+      'Developed around natural Deccan granite boulders to complement the nearby Bhadrakali and Warangal Fort heritage circuit.',
+    localFood: 'Ice cream and local street snacks outside the main garden gate.',
+    tips: [
+      'Pair this with Warangal Fort since both lie within 2 km of each other.',
+      'Arrive by 6:30 PM to get good seating for the 7:00 PM musical fountain show.',
+    ],
+  },
+  {
+    id: 'kakatiya-zoological-park',
+    name: 'Kakatiya Zoological Park (Vana Vigyan Kendra)',
+    teluguName: 'కాకతీయ జూలాజికల్ పార్క్',
+    category: 'Wildlife',
+    era: '50-Acre Urban Forest Reserve',
+    locality: 'Hunter Road, Hanamkonda',
+    distanceFromStation: '4.5 km from Warangal Rly Station',
+    rating: '4.5',
+    estimatedDuration: '1.5 – 2 hrs',
+    timings: '9:30 AM – 5:00 PM (Closed Mondays)',
+    entryFee: '₹30 (Adults) · ₹15 (Children)',
+    bestTime: '9:30 AM – 11:30 AM',
+    lat: 17.9918,
+    lng: 79.5612,
+    image: 'https://images.unsplash.com/photo-1534567153574-2b12153a87f0?auto=format&fit=crop&w=1200&q=80',
+    summary:
+      'Lush green zoological and botanical reserve right between Hanamkonda and Warangal, home to spotted deer, sloth bears, crocodiles, and aviary species.',
+    history:
+      'Established in 1985 as an environmental education center (Vana Vigyan Kendra) and upgraded into a recognized zoological park.',
+    localFood: 'Family restaurants along Hunter Road just outside the zoo.',
+    tips: [
+      'Note that the park remains closed every Monday for maintenance.',
+      'Morning hours are best before afternoon temperatures rise.',
+    ],
+  },
+  {
+    id: 'padmakshi-temple',
+    name: 'Padmakshi Temple & Jain Rock Carvings',
+    teluguName: 'పద్మాక్షి దేవాలయం',
+    category: 'Temples',
+    era: '12th Century · Kakatiya & Jain Heritage',
+    locality: 'Hanamkonda Hillock',
+    distanceFromStation: '5.8 km from Warangal Rly Station',
+    rating: '4.7',
+    estimatedDuration: '1 hr',
+    timings: '6:00 AM – 12:00 PM, 4:00 PM – 8:00 PM',
+    entryFee: 'Free Entry',
+    bestTime: '7:00 AM – 9:00 AM',
+    lat: 18.0091,
+    lng: 79.5655,
+    image: 'https://images.unsplash.com/photo-1548013146-72479768bada?auto=format&fit=crop&w=1200&q=80',
+    summary:
+      'Hilltop cave shrine famous for the towering four-sided Annakonda pillar and ancient rock-cut Jain Tirthankara reliefs.',
+    history:
+      'Originally built as a Jain Basadi during the early Kakatiya period before being consecrated as a Hindu shrine dedicated to Goddess Padmakshi.',
+    localFood: 'Traditional prasadam and morning breakfast spots in Hanamkonda.',
+    tips: [
+      'Climb the short stone steps for panoramic views of Hanamkonda town.',
+      'Inspect the 4-faced carved granite pillar at the entrance courtyard.',
+    ],
+  },
+  {
+    id: 'bogatha-waterfall',
+    name: 'Bogatha Waterfall ("Niagara of Telangana")',
+    teluguName: 'బొగత జలపాతం',
+    category: 'Nature',
+    era: 'Natural Forest Cascade',
+    locality: 'Wazeedu, Mulugu District',
+    distanceFromStation: '135 km from Warangal (2 hr 45 min drive)',
+    rating: '4.8',
+    estimatedDuration: '2 – 3 hrs',
+    timings: '7:00 AM – 5:00 PM',
+    entryFee: '₹30 per person',
+    bestTime: 'July – December (Monsoon & Post-Monsoon)',
+    lat: 18.4312,
+    lng: 80.5269,
+    image: 'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=1200&q=80',
+    summary:
+      'Wide, roaring waterfall cascading across rocky ledges inside lush Eastern Ghats forest, ideal for a weekend road trip from Warangal.',
+    history:
+      'Fed by the Cheekupally stream, Bogatha is the second-largest waterfall in Telangana and features dedicated viewing decks and a hanging bridge.',
+    localFood: 'Local tribal bamboo chicken and hot tea available near the parking zone.',
+    tips: [
+      'Best visited between August and December when water flow is strongest.',
+      'Start from Warangal by 6:30 AM for a comfortable same-day return.',
+    ],
+  },
+  {
+    id: 'warangal-culinary-trail',
+    name: 'Chowrasta & Warangal Culinary Trail',
+    teluguName: 'వరంగల్ రుచులు & హస్తకళలు',
+    category: 'Food & Culture',
+    era: 'Living Telangana Traditions',
+    locality: 'Hanamkonda Chowrasta & Station Road',
+    distanceFromStation: '1.5 km from Warangal Rly Station',
+    rating: '4.8',
+    estimatedDuration: '1.5 – 2 hrs',
+    timings: '7:00 AM – 10:30 PM',
+    entryFee: 'Pay as you eat (₹150 – ₹400)',
+    bestTime: '6:30 PM – 9:30 PM',
+    lat: 17.9784,
+    lng: 79.5941,
+    image: 'https://images.unsplash.com/photo-1589302168068-964664d93dc0?auto=format&fit=crop&w=1200&q=80',
+    summary:
+      'Experience authentic Telangana Sarvapindi, Sakinalu, spicy Natukodi curry, and handwoven Warangal Durries (carpets).',
+    history:
+      'Warangal has been renowned since the Kakatiya era for its cotton weaving guilds, GI-tagged Warangal Durries, and bold Deccan spice blends.',
+    localFood: 'Must-try: Sarvapindi, Jonna Rotte with Natukodi Pulusu, and Irani Chai.',
+    tips: [
+      'Pick up GI-tagged handloom Warangal Durries near Kazipet / Industrial Estate.',
+      'Evening food street near Hanamkonda Chowrasta is busiest after 7:00 PM.',
+    ],
+  },
+];
+EOF
