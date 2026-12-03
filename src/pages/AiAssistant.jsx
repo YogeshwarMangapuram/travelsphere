@@ -1,137 +1,118 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Sparkles, Send, Globe, ArrowUpRight } from 'lucide-react';
-import { DESTINATIONS } from '../data/destinations';
+import { Sparkles, Send, Bot, User } from 'lucide-react';
 
-const STARTERS = {
-  en: [
-    'Plan a 3-hour heritage trip in Warangal',
-    'Tell me the history of Thousand Pillar Temple',
-    'Best places for a family visit in Hanamkonda',
-    'What is Kakatiya Kala Thoranam?',
+const KNOWLEDGE_BASE = {
+  EN: [
+    {
+      keys: ['fort', 'thoranam', 'rudrama', 'sound'],
+      answer:
+        'Warangal Fort (12th–13th century) is open 9:00 AM – 7:00 PM (Entry: ₹25). Visit around 4:30 PM to photograph the four Kakatiya Kala Thoranam stone arches and catch the 7:00 PM Sound & Light show.',
+    },
+    {
+      keys: ['thousand', 'pillar', 'rudreswara', 'hanamkonda'],
+      answer:
+        'Thousand Pillar Temple in Hanamkonda (built 1163 CE by King Rudra Deva) is open 5:00 AM – 9:00 PM with free entry. Don’t miss the star-shaped platform and the monolithic black basalt Nandi.',
+    },
+    {
+      keys: ['bhadrakali', 'temple', 'bund'],
+      answer:
+        'Bhadrakali Temple (625 CE) sits on a scenic hilltop between Hanamkonda and Warangal. Visit between 5:00 PM and 6:30 PM for evening darshan and a sunset walk along the Bhadrakali Bund promenade.',
+    },
+    {
+      keys: ['1 day', 'one day', 'itinerary', 'plan', 'trip'],
+      answer:
+        'Ideal 1-Day Warangal Plan: 1) Thousand Pillar Temple (7:30 AM) → 2) Bhadrakali Temple (9:30 AM) → 3) Warangal Fort & Kala Thoranam (4:00 PM) → 4) Waddepally Lake Sunset (6:00 PM).',
+    },
   ],
-  te: [
-    'వరంగల్‌లో 3 గంటల హెరిటేజ్ ట్రిప్ ప్లాన్ చెప్పండి',
-    'వెయ్యి స్తంభాల గుడి చరిత్ర వివరించండి',
-    'హన్మకొండలో కుటుంబంతో చూడదగ్గ ప్రదేశాలు ఏవి?',
-    'కాకతీయ కళా తోరణం ప్రత్యేకత ఏమిటి?',
+  TE: [
+    {
+      keys: ['fort', 'కోట', 'తోరణం'],
+      answer:
+        'వరంగల్ కోట ఉదయం 9:00 నుండి రాత్రి 7:00 వరకు తెరిచి ఉంటుంది (ప్రవేశ రుసుము ₹25). సాయంత్రం 4:30కి వెళితే కాకతీయ కళా తోరణం మరియు రాత్రి 7:00 గంటల సౌండ్ & లైట్ షో చూడవచ్చు.',
+    },
+    {
+      keys: ['thousand', 'వేయి', 'స్తంభాల', 'గుడి'],
+      answer:
+        'హన్మకొండలోని వేయి స్తంభాల గుడి (క్రీ.శ. 1163లో రుద్రదేవుడు నిర్మించారు) ఉదయం 5:00 నుండి రాత్రి 9:00 వరకు తెరిచి ఉంటుంది. ప్రవేశం ఉచితం.',
+    },
+    {
+      keys: ['1 day', 'ప్లాన్', 'ట్రిప్', 'రోజు'],
+      answer:
+        '1-రోజు వరంగల్ ప్లాన్: ఉదయం వేయి స్తంభాల గుడి → భద్రకాళి దేవాలయం → సాయంత్రం వరంగల్ కోట & కాకతీయ తోరణం → వడ్డేపల్లి చెరువు సూర్యాస్తమయం.',
+    },
   ],
 };
 
-function generateGroundedReply(question, lang) {
-  const q = question.toLowerCase();
-
-  if (lang === 'te') {
-    if (q.includes('3') || q.includes('ప్లాన్') || q.includes('trip')) {
-      return {
-        text: 'వరంగల్ & హన్మకొండలో 3 గంటల హెరిటేజ్ ప్లాన్:\n1. వెయ్యి స్తంభాల గుడి (హన్మకొండ) – ఉదయం దర్శనం మరియు కాకతీయ శిల్పకళ వీక్షణ (సుమారు 1 గంట).\n2. భద్రకాళి ఆలయం & చెరువు – ప్రశాంతమైన సరస్సు దృశ్యాలు (1 గంట).\n3. వరంగల్ కోట & కాకతీయ కళా తోరణం – చారిత్రక రాతి ద్వారాలు (1–1.5 గంటలు).',
-        relatedIds: ['thousand-pillar-temple', 'bhadrakali-temple', 'warangal-fort'],
-      };
-    }
-    if (q.includes('వెయ్యి') || q.includes('thousand')) {
-      return {
-        text: 'వెయ్యి స్తంభాల గుడి (రుద్రేశ్వర స్వామి ఆలయం) క్రీ.శ. 1163లో కాకతీయ రాజు రుద్రదేవునిచే హన్మకొండలో నిర్మించబడింది. ఇది శివుడు, విష్ణువు మరియు సూర్యునికి అంకితం చేయబడిన త్రికూటాలయం.',
-        relatedIds: ['thousand-pillar-temple'],
-      };
-    }
-    if (q.includes('తోరణం') || q.includes('thoranam') || q.includes('కోట')) {
-      return {
-        text: 'కాకతీయ కళా తోరణం 12వ శతాబ్దంలో ఒకే భారీ గ్రానైట్ రాళ్లతో చెక్కబడిన చారిత్రక ద్వారం. ఇది వరంగల్ కోటలో ఉంది మరియు తెలంగాణ రాష్ట్ర అధికారిక చిహ్నంగా గుర్తించబడింది.',
-        relatedIds: ['kakatiya-kala-thoranam', 'warangal-fort'],
-      };
-    }
-    return {
-      text: 'నమస్కారం! నేను వరంగల్ & హన్మకొండ ప్రయాణ సహాయకుడిని. వరంగల్ కోట, వెయ్యి స్తంభాల గుడి, భద్రకాళి ఆలయం, వడ్డేపల్లి చెరువు లేదా కాకతీయ జూలాజికల్ పార్క్ గురించి అడగండి.',
-      relatedIds: ['warangal-fort', 'thousand-pillar-temple'],
-    };
-  }
-
-  if (q.includes('3-hour') || q.includes('plan') || q.includes('itinerary')) {
-    return {
-      text: 'Here is a practical 3-hour Warangal & Hanamkonda heritage loop:\n• Stop 1: Thousand Pillar Temple (Hanamkonda) — Explore the 1163 CE star-shaped Kakatiya architecture (~1 hr).\n• Stop 2: Bhadrakali Temple — Visit the hilltop shrine overlooking Bhadrakali Lake (~45 mins).\n• Stop 3: Warangal Fort & Kakatiya Kala Thoranam — Walk through the 12th-century stone gateways (~1.5 hrs).',
-      relatedIds: ['thousand-pillar-temple', 'bhadrakali-temple', 'warangal-fort'],
-    };
-  }
-  if (q.includes('thousand') || q.includes('pillar')) {
-    return {
-      text: 'Built in 1163 CE by Kakatiya King Rudra Deva in Hanamkonda, the Thousand Pillar Temple (Rudreshwara Swamy Temple) is a star-shaped Trikutalayam dedicated to Shiva, Vishnu, and Surya, renowned for its monolithic Nandi and perforated stone screens.',
-      relatedIds: ['thousand-pillar-temple'],
-    };
-  }
-  if (q.includes('family') || q.includes('zoo') || q.includes('lake')) {
-    return {
-      text: 'For a relaxed family outing in Hanamkonda, consider Kakatiya Zoological Park on Hunter Road (wildlife & green trails) followed by an evening walk at Waddepally Lake or Padmakshi Temple.',
-      relatedIds: ['kakatiya-zoological-park', 'waddepally-lake', 'padmakshi-temple'],
-    };
-  }
-  if (q.includes('thoranam') || q.includes('fort')) {
-    return {
-      text: 'Kakatiya Kala Thoranam is a set of four 12th-century monolithic granite arches inside the Warangal Fort complex. Originally framing the Swayambhu Shiva temple, it now serves as the official state emblem of Telangana.',
-      relatedIds: ['kakatiya-kala-thoranam', 'warangal-fort'],
-    };
-  }
-
-  return {
-    text: 'I can help you explore verified Warangal and Hanamkonda landmarks including Warangal Fort, Thousand Pillar Temple, Bhadrakali Temple, Waddepally Lake, and Kakatiya Zoological Park. Try asking for a 3-hour itinerary or monument history!',
-    relatedIds: ['warangal-fort', 'bhadrakali-temple'],
-  };
-}
-
 export default function AiAssistant() {
-  const [language, setLanguage] = useState('en');
+  const [lang, setLang] = useState('EN');
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState([
     {
       role: 'assistant',
-      text: 'Welcome to TravelSphere AI! Ask me about Warangal & Hanamkonda history, architecture, or quick trip plans in English or Telugu.',
-      relatedIds: [],
+      text: 'Namaskaram! Ask me anything about Warangal Fort, Thousand Pillar Temple, Bhadrakali Temple, timings, or a 1-day itinerary in English or తెలుగు.',
     },
   ]);
 
-  const sendMessage = (promptText) => {
-    const trimmed = promptText.trim();
-    if (!trimmed) return;
+  const sendPrompt = (questionText) => {
+    const q = (questionText || input).trim();
+    if (!q) return;
 
-    const reply = generateGroundedReply(trimmed, language);
-    setMessages((prev) => [
-      ...prev,
-      { role: 'user', text: trimmed },
-      { role: 'assistant', text: reply.text, relatedIds: reply.relatedIds },
-    ]);
-    setInput('');
+    const lower = q.toLowerCase();
+    const bank = KNOWLEDGE_BASE[lang];
+    const match = bank.find((item) => item.keys.some((k) => lower.includes(k)));
+
+    const reply = match
+      ? match.answer
+      : lang === 'EN'
+      ? 'For Warangal & Hanamkonda, start early at Thousand Pillar Temple (Hanamkonda), visit Bhadrakali Temple by late morning, and explore Warangal Fort + Musical Garden after 4:00 PM.'
+      : 'వరంగల్ & హన్మకొండ పర్యటన కోసం ఉదయం వేయి స్తంభాల గుడి, తర్వాత భద్రకాళి ఆలయం, సాయంత్రం 4:00 తర్వాత వరంగల్ కోట సందర్శించడం ఉత్తమం.';
+
+    setMessages((prev) => [...prev, { role: 'user', text: q }, { role: 'assistant', text: reply }]);
+    if (!questionText) setInput('');
   };
 
+  const quickChips =
+    lang === 'EN'
+      ? [
+          'Best 1-day Warangal itinerary?',
+          'Warangal Fort timings & entry fee',
+          'Tell me about Thousand Pillar Temple',
+          'Sunset spots near Hanamkonda',
+        ]
+      : [
+          '1-రోజు వరంగల్ ట్రిప్ ప్లాన్ చెప్పు',
+          'వరంగల్ కోట సమయాలు ఏమిటి?',
+          'వేయి స్తంభాల గుడి విశేషాలు',
+        ];
+
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 pb-28 space-y-5">
-      {/* Header & Language Toggle */}
-      <div className="bg-[#123D35] text-[#F6F4EE] rounded-3xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#DDAA62]">
-            <Sparkles className="w-3.5 h-3.5" /> Grounded Travel Assistant
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 pb-28 space-y-4">
+      <div className="bg-[#123D35] text-[#F6F4EE] rounded-3xl p-5 sm:p-6 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-[#DDAA62] text-[#123D35] flex items-center justify-center shrink-0">
+            <Sparkles className="w-6 h-6" />
           </div>
-          <h1 className="text-2xl font-extrabold text-white">Ask TravelSphere AI</h1>
-          <p className="text-xs text-white/75">
-            Responses are grounded in verified Warangal & Hanamkonda destination records.
-          </p>
+          <div>
+            <h1 className="text-xl font-extrabold text-white">TravelSphere AI Guide</h1>
+            <p className="text-xs text-white/75">Bilingual Kakatiya Heritage & Route Assistant</p>
+          </div>
         </div>
 
-        {/* Language Selector */}
-        <div className="flex items-center gap-1.5 bg-white/10 p-1 rounded-xl self-start">
-          <Globe className="w-4 h-4 text-[#DDAA62] ml-2" />
+        <div className="bg-black/25 p-1 rounded-full flex text-xs font-bold">
           <button
             type="button"
-            onClick={() => setLanguage('en')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-              language === 'en' ? 'bg-[#DDAA62] text-[#123D35]' : 'text-white/80'
+            onClick={() => setLang('EN')}
+            className={`px-3 py-1 rounded-full ${
+              lang === 'EN' ? 'bg-[#DDAA62] text-[#123D35]' : 'text-white/75'
             }`}
           >
             English
           </button>
           <button
             type="button"
-            onClick={() => setLanguage('te')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-              language === 'te' ? 'bg-[#DDAA62] text-[#123D35]' : 'text-white/80'
+            onClick={() => setLang('TE')}
+            className={`px-3 py-1 rounded-full ${
+              lang === 'TE' ? 'bg-[#DDAA62] text-[#123D35]' : 'text-white/75'
             }`}
           >
             తెలుగు
@@ -139,57 +120,47 @@ export default function AiAssistant() {
         </div>
       </div>
 
-      {/* Prompt Starter Cards */}
-      <div className="flex flex-wrap gap-2">
-        {STARTERS[language].map((starter) => (
-          <button
-            key={starter}
-            type="button"
-            onClick={() => sendMessage(starter)}
-            className="bg-white hover:bg-[#DDAA62]/20 text-[#123D35] text-xs font-semibold px-3.5 py-2 rounded-full border border-[#123D35]/15 transition text-left"
-          >
-            {starter}
-          </button>
-        ))}
-      </div>
-
-      {/* Chat Thread */}
-      <div className="bg-white rounded-3xl border border-[#123D35]/10 p-4 sm:p-6 space-y-4 min-h-[320px]">
-        {messages.map((msg, idx) => (
+      {/* Chat Messages */}
+      <div className="bg-white rounded-3xl border border-[#123D35]/10 p-5 space-y-4 min-h-[340px] max-h-[440px] overflow-y-auto">
+        {messages.map((m, idx) => (
           <div
             key={idx}
-            className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
+            className={`flex items-start gap-3 ${m.role === 'user' ? 'justify-end' : ''}`}
           >
+            {m.role === 'assistant' && (
+              <div className="w-8 h-8 rounded-xl bg-[#123D35] text-[#DDAA62] flex items-center justify-center shrink-0">
+                <Bot className="w-4 h-4" />
+              </div>
+            )}
             <div
-              className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm whitespace-pre-line leading-relaxed ${
-                msg.role === 'user'
+              className={`max-w-[80%] text-sm px-4 py-3 rounded-2xl leading-relaxed ${
+                m.role === 'user'
                   ? 'bg-[#123D35] text-[#F6F4EE]'
-                  : 'bg-[#F6F4EE] text-[#123D35] border border-[#123D35]/10'
+                  : 'bg-[#F6F4EE] text-[#123D35]'
               }`}
             >
-              {msg.text}
+              {m.text}
             </div>
-
-            {/* Linked Destination Suggestion Cards */}
-            {msg.relatedIds?.length > 0 && (
-              <div className="flex flex-wrap gap-2 mt-2">
-                {msg.relatedIds.map((id) => {
-                  const place = DESTINATIONS.find((d) => d.id === id);
-                  if (!place) return null;
-                  return (
-                    <Link
-                      key={id}
-                      to={`/destination/${place.id}`}
-                      className="inline-flex items-center gap-1.5 bg-white border border-[#123D35]/20 hover:border-[#123D35] text-xs font-bold text-[#123D35] px-3 py-1.5 rounded-xl transition"
-                    >
-                      <span>{place.name}</span>
-                      <ArrowUpRight className="w-3.5 h-3.5 text-[#DDAA62]" />
-                    </Link>
-                  );
-                })}
+            {m.role === 'user' && (
+              <div className="w-8 h-8 rounded-xl bg-[#DDAA62] text-[#123D35] flex items-center justify-center shrink-0">
+                <User className="w-4 h-4" />
               </div>
             )}
           </div>
+        ))}
+      </div>
+
+      {/* Quick Prompt Pills */}
+      <div className="flex flex-wrap gap-2">
+        {quickChips.map((chip) => (
+          <button
+            key={chip}
+            type="button"
+            onClick={() => sendPrompt(chip)}
+            className="bg-white hover:bg-[#DDAA62]/20 text-[#123D35] border border-[#123D35]/15 text-xs font-semibold px-3.5 py-2 rounded-full transition"
+          >
+            {chip}
+          </button>
         ))}
       </div>
 
@@ -197,27 +168,26 @@ export default function AiAssistant() {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          sendMessage(input);
+          sendPrompt();
         }}
-        className="flex items-center gap-2 bg-white p-2 rounded-2xl border border-[#123D35]/15 shadow-sm"
+        className="bg-white rounded-2xl border border-[#123D35]/15 p-2 flex items-center gap-2 shadow-xs"
       >
         <input
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder={
-            language === 'en'
-              ? 'Ask about Warangal temples, forts, or trip ideas...'
-              : 'వరంగల్ ప్రదేశాల గురించి అడగండి...'
+            lang === 'EN'
+              ? 'Ask about timings, history, or 1-day routes...'
+              : 'సమయాలు, చరిత్ర లేదా 1-రోజు ప్లాన్ గురించి అడగండి...'
           }
-          className="flex-1 bg-transparent px-3 py-2 text-sm text-[#123D35] focus:outline-none"
+          className="flex-1 bg-transparent text-sm text-[#123D35] px-3 py-2 focus:outline-none"
         />
         <button
           type="submit"
-          className="bg-[#123D35] text-[#F6F4EE] px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-1.5 hover:bg-[#0B2621] transition"
+          className="bg-[#123D35] text-[#F6F4EE] text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-1.5"
         >
-          <span>Send</span>
-          <Send className="w-4 h-4 text-[#DDAA62]" />
+          <Send className="w-4 h-4 text-[#DDAA62]" /> Send
         </button>
       </form>
     </div>
