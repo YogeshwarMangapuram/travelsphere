@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Home from './pages/Home';
@@ -10,22 +10,58 @@ import AiAssistant from './pages/AiAssistant';
 import Profile from './pages/Profile';
 import Login from './pages/Login';
 
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, errorMsg: '' };
+  }
+  static getDerivedStateFromError(error) {
+    return { hasError: true, errorMsg: error?.message || 'Unexpected UI error' };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-[#F6F4EE] text-[#123D35] flex items-center justify-center p-6">
+          <div className="max-w-md bg-white rounded-3xl p-6 border border-[#123D35]/15 shadow-md space-y-4">
+            <h1 className="text-xl font-extrabold text-red-700">TravelSphere Recovery</h1>
+            <p className="text-xs text-[#123D35]/80 font-mono bg-[#F6F4EE] p-3 rounded-xl">
+              {this.state.errorMsg}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                localStorage.clear();
+                window.location.href = '/';
+              }}
+              className="w-full bg-[#123D35] text-[#F6F4EE] text-xs font-bold py-3 rounded-xl"
+            >
+              Reset Local Cache & Reload
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+function safeReadJSON(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export default function App() {
-  const [user, setUser] = useState(() => {
-    const raw = localStorage.getItem('ts_user');
-    return raw ? JSON.parse(raw) : null;
-  });
-
-  const [savedIds, setSavedIds] = useState(() => {
-    const raw = localStorage.getItem('ts_saved');
-    return raw ? JSON.parse(raw) : ['warangal-fort', 'ramappa-temple'];
-  });
-
-  const [tripIds, setTripIds] = useState(() => {
-    const raw = localStorage.getItem('ts_trip');
-    return raw ? JSON.parse(raw) : ['thousand-pillar-temple', 'bhadrakali-temple', 'warangal-fort'];
-  });
-
+  const [user, setUser] = useState(() => safeReadJSON('ts_user', null));
+  const [savedIds, setSavedIds] = useState(() =>
+    safeReadJSON('ts_saved', ['warangal-fort', 'ramappa-temple'])
+  );
+  const [tripIds, setTripIds] = useState(() =>
+    safeReadJSON('ts_trip', ['thousand-pillar-temple', 'bhadrakali-temple', 'warangal-fort'])
+  );
   const [toast, setToast] = useState('');
 
   useEffect(() => {
@@ -76,75 +112,77 @@ export default function App() {
   };
 
   return (
-    <BrowserRouter>
-      <div className="min-h-screen bg-[#F6F4EE] text-[#123D35]">
-        <Navbar user={user} onLogout={handleLogout} />
-        <Routes>
-          <Route
-            path="/"
-            element={
-              <Home
-                savedIds={savedIds}
-                onToggleSave={toggleSave}
-                onAddToTrip={addToTrip}
-              />
-            }
-          />
-          <Route path="/login" element={<Login onLogin={handleLogin} />} />
-          <Route
-            path="/map"
-            element={
-              <MapExplore
-                savedIds={savedIds}
-                onToggleSave={toggleSave}
-                onAddToTrip={addToTrip}
-              />
-            }
-          />
-          <Route
-            path="/destination/:id"
-            element={
-              <DestinationDetail
-                savedIds={savedIds}
-                onToggleSave={toggleSave}
-                onAddToTrip={addToTrip}
-              />
-            }
-          />
-          <Route
-            path="/planner"
-            element={<Planner tripIds={tripIds} setTripIds={setTripIds} />}
-          />
-          <Route
-            path="/saved"
-            element={
-              <Saved
-                savedIds={savedIds}
-                onToggleSave={toggleSave}
-                onAddToTrip={addToTrip}
-              />
-            }
-          />
-          <Route path="/ai-guide" element={<AiAssistant />} />
-          <Route
-            path="/profile"
-            element={
-              <Profile
-                user={user}
-                onLogout={handleLogout}
-                savedIds={savedIds}
-                tripIds={tripIds}
-              />
-            }
-          />
-        </Routes>
+    <ErrorBoundary>
+      <BrowserRouter>
+        <div className="min-h-screen bg-[#F6F4EE] text-[#123D35]">
+          <Navbar user={user} onLogout={handleLogout} />
+          <Routes>
+            <Route
+              path="/"
+              element={
+                <Home
+                  savedIds={savedIds}
+                  onToggleSave={toggleSave}
+                  onAddToTrip={addToTrip}
+                />
+              }
+            />
+            <Route path="/login" element={<Login onLogin={handleLogin} />} />
+            <Route
+              path="/map"
+              element={
+                <MapExplore
+                  savedIds={savedIds}
+                  onToggleSave={toggleSave}
+                  onAddToTrip={addToTrip}
+                />
+              }
+            />
+            <Route
+              path="/destination/:id"
+              element={
+                <DestinationDetail
+                  savedIds={savedIds}
+                  onToggleSave={toggleSave}
+                  onAddToTrip={addToTrip}
+                />
+              }
+            />
+            <Route
+              path="/planner"
+              element={<Planner tripIds={tripIds} setTripIds={setTripIds} />}
+            />
+            <Route
+              path="/saved"
+              element={
+                <Saved
+                  savedIds={savedIds}
+                  onToggleSave={toggleSave}
+                  onAddToTrip={addToTrip}
+                />
+              }
+            />
+            <Route path="/ai-guide" element={<AiAssistant />} />
+            <Route
+              path="/profile"
+              element={
+                <Profile
+                  user={user}
+                  onLogout={handleLogout}
+                  savedIds={savedIds}
+                  tripIds={tripIds}
+                />
+              }
+            />
+          </Routes>
 
-        {toast && (
-          <div className="fixed bottom-20 lg:bottom-6 right-4 z-50 bg-[#123D35] text-[#F6F4EE] text-sm font-medium px-4 py-3 rounded-xl shadow-lg border border-[#DDAA62]/40">
-            {toast}
-          </div>
-        )}
-      </div>
-    </BrowserRouter>
+          {toast && (
+            <div className="fixed bottom-20 lg:bottom-6 right-4 z-50 bg-[#123D35] text-[#F6F4EE] text-sm font-medium px-4 py-3 rounded-xl shadow-lg border border-[#DDAA62]/40">
+              {toast}
+            </div>
+          )}
+        </div>
+      </BrowserRouter>
+    </ErrorBoundary>
   );
 }

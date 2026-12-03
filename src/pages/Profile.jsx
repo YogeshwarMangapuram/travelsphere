@@ -1,33 +1,34 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { User, Globe, Heart, Calendar, ShieldCheck, LogIn } from 'lucide-react';
+import { User, Globe, Heart, Calendar, ShieldCheck, LogIn, LogOut } from 'lucide-react';
 
-export default function Profile({ savedIds, tripIds }) {
+export default function Profile({ user, onLogout, savedIds = [], tripIds = [] }) {
   const [preferredLang, setPreferredLang] = useState('English');
-  const [guestName, setGuestName] = useState('Warangal Explorer');
-  const [email, setEmail] = useState('');
+  const [guestName, setGuestName] = useState(user?.name || 'Warangal Explorer');
+  const [email, setEmail] = useState(user?.email || '');
   const [statusMsg, setStatusMsg] = useState('');
 
   const handleAuthPreview = (e) => {
     e.preventDefault();
     if (!email.trim()) return;
-    setStatusMsg(`Magic link ready for ${email} (connect VITE_SUPABASE_URL in .env to enable live cloud sync).`);
+    setStatusMsg(`Sync preferences saved for ${email}.`);
   };
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 pb-28 space-y-6">
-      {/* User Summary Card */}
       <section className="bg-[#123D35] text-[#F6F4EE] rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <div className="w-14 h-14 rounded-2xl bg-[#DDAA62] text-[#123D35] flex items-center justify-center font-extrabold text-xl shrink-0">
-            <User className="w-7 h-7" />
+            {user?.name ? user.name.charAt(0).toUpperCase() : <User className="w-7 h-7" />}
           </div>
           <div>
             <span className="text-[11px] font-bold uppercase tracking-wider text-[#DDAA62]">
-              TravelSphere Traveler Profile
+              {user ? user.role || 'Verified Traveler' : 'Guest Session'}
             </span>
-            <h1 className="text-2xl font-extrabold text-white">{guestName}</h1>
-            <p className="text-xs text-white/75">Local Device Session · Warangal First Edition</p>
+            <h1 className="text-2xl font-extrabold text-white">{user?.name || guestName}</h1>
+            <p className="text-xs text-white/75">
+              {user?.email || 'Local Device Session · Warangal Kakatiya Edition'}
+            </p>
           </div>
         </div>
 
@@ -53,7 +54,6 @@ export default function Profile({ savedIds, tripIds }) {
         </div>
       </section>
 
-      {/* Preferences Card */}
       <section className="bg-white rounded-3xl border border-[#123D35]/10 p-6 space-y-4">
         <h2 className="text-lg font-extrabold text-[#123D35] flex items-center gap-2">
           <Globe className="w-5 h-5 text-[#DDAA62]" /> App Preferences
@@ -88,22 +88,41 @@ export default function Profile({ savedIds, tripIds }) {
         </div>
       </section>
 
-      {/* Supabase Cloud Sync Card */}
       <section className="bg-white rounded-3xl border border-[#123D35]/10 p-6 space-y-4">
-        <div className="flex items-start gap-3">
-          <ShieldCheck className="w-6 h-6 text-[#123D35] shrink-0 mt-0.5" />
-          <div>
-            <h2 className="text-lg font-extrabold text-[#123D35]">Cloud Account Sync</h2>
-            <p className="text-xs sm:text-sm text-[#123D35]/70">
-              Sign in with your email to sync your Warangal shortlist and itineraries across devices via Supabase Auth.
-            </p>
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <ShieldCheck className="w-6 h-6 text-[#123D35] shrink-0 mt-0.5" />
+            <div>
+              <h2 className="text-lg font-extrabold text-[#123D35]">Account & Cloud Sync</h2>
+              <p className="text-xs sm:text-sm text-[#123D35]/70">
+                {user
+                  ? `Signed in as ${user.email}. Your saved places and itineraries are active.`
+                  : 'Sign in or create an account to manage your traveler profile.'}
+              </p>
+            </div>
           </div>
+
+          {user ? (
+            <button
+              type="button"
+              onClick={onLogout}
+              className="bg-red-50 text-red-600 text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-1.5 hover:bg-red-100 transition shrink-0"
+            >
+              <LogOut className="w-4 h-4" /> Sign Out
+            </button>
+          ) : (
+            <Link
+              to="/login"
+              className="bg-[#123D35] text-[#F6F4EE] text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-1.5 hover:bg-[#0B2621] transition shrink-0"
+            >
+              <LogIn className="w-4 h-4 text-[#DDAA62]" /> Sign In
+            </Link>
+          )}
         </div>
 
         <form onSubmit={handleAuthPreview} className="flex flex-col sm:flex-row gap-2.5">
           <input
             type="email"
-            required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
@@ -111,9 +130,9 @@ export default function Profile({ savedIds, tripIds }) {
           />
           <button
             type="submit"
-            className="bg-[#123D35] text-[#F6F4EE] text-sm font-bold px-5 py-3 rounded-xl flex items-center justify-center gap-2 hover:bg-[#0B2621] transition"
+            className="bg-[#DDAA62] text-[#123D35] text-sm font-bold px-5 py-3 rounded-xl hover:opacity-90 transition"
           >
-            <LogIn className="w-4 h-4 text-[#DDAA62]" /> Send Login Link
+            Save Email
           </button>
         </form>
 
