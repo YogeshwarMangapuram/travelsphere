@@ -1,4 +1,3 @@
-cat << 'EOF' > src/data/destinations.js
 export const CATEGORIES = ['All', 'Heritage', 'Temples', 'Nature', 'Wildlife', 'Food & Culture'];
 
 export const DESTINATIONS = [
@@ -317,4 +316,3 @@ export const DESTINATIONS = [
     ],
   },
 ];
-EOF
