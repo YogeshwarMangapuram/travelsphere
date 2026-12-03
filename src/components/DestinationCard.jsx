@@ -10,6 +10,7 @@ const FALLBACK_BY_CATEGORY = {
 };
 
 export default function DestinationCard({ place, isSaved, onToggleSave, onAddToTrip }) {
+  if (!place) return null;
   const fallbackImg = FALLBACK_BY_CATEGORY[place.category] || FALLBACK_BY_CATEGORY.Heritage;
 
   return (
