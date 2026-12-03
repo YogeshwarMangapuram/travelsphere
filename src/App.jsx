@@ -3,9 +3,11 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Home from './pages/Home';
 import DestinationDetail from './pages/DestinationDetail';
+import MapExplore from './pages/MapExplore';
 import Planner from './pages/Planner';
 import Saved from './pages/Saved';
 import AiAssistant from './pages/AiAssistant';
+import Profile from './pages/Profile';
 
 export default function App() {
   const [savedIds, setSavedIds] = useState(() => {
@@ -62,6 +64,16 @@ export default function App() {
             element={<Home savedIds={savedIds} onToggleSave={toggleSave} />}
           />
           <Route
+            path="/map"
+            element={
+              <MapExplore
+                savedIds={savedIds}
+                onToggleSave={toggleSave}
+                onAddToTrip={addToTrip}
+              />
+            }
+          />
+          <Route
             path="/destination/:id"
             element={
               <DestinationDetail
@@ -80,10 +92,14 @@ export default function App() {
             element={<Saved savedIds={savedIds} onToggleSave={toggleSave} />}
           />
           <Route path="/ai-guide" element={<AiAssistant />} />
+          <Route
+            path="/profile"
+            element={<Profile savedIds={savedIds} tripIds={tripIds} />}
+          />
         </Routes>
 
         {toast && (
-          <div className="fixed bottom-20 md:bottom-6 right-4 z-50 bg-[#123D35] text-[#F6F4EE] text-sm font-medium px-4 py-3 rounded-xl shadow-lg border border-[#DDAA62]/40">
+          <div className="fixed bottom-20 lg:bottom-6 right-4 z-50 bg-[#123D35] text-[#F6F4EE] text-sm font-medium px-4 py-3 rounded-xl shadow-lg border border-[#DDAA62]/40">
             {toast}
           </div>
         )}
