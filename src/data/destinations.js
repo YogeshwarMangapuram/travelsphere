@@ -1,4 +1,4 @@
-export const CATEGORIES = ['All', 'Heritage', 'Temples', 'Nature', 'Wildlife'];
+export const CATEGORIES = ['All', 'Heritage', 'Temples', 'Nature', 'Wildlife', 'Food & Culture'];
 
 export const DESTINATIONS = [
   {
@@ -8,10 +8,11 @@ export const DESTINATIONS = [
     category: 'Heritage',
     era: '12th Century · Kakatiya Dynasty',
     locality: 'Fort Warangal',
+    distanceFromStation: '3.2 km from Warangal Rly Station',
     rating: '4.9',
     estimatedDuration: '2 – 2.5 hrs',
     timings: '9:00 AM – 7:00 PM (Sound & Light Show at 7:00 PM)',
-    entryFee: '₹25 (Indian Citizens) · ₹300 (Foreign Nationals)',
+    entryFee: '₹25 (Indians) · ₹300 (Foreigners)',
     bestTime: '4:00 PM – 6:30 PM',
     lat: 17.9565,
     lng: 79.6152,
@@ -20,6 +21,7 @@ export const DESTINATIONS = [
       'Former capital of the Kakatiya Empire, renowned for its four monumental monolithic stone gateways (Kala Thoranam) and intricate granite temple ruins.',
     history:
       'Constructed initially by King Ganapati Deva and expanded by Queen Rudrama Devi in the 13th century, Warangal Fort features three concentric fortification walls. Its iconic four-arch Kakatiya Kala Thoranam now serves as the official state emblem of Telangana.',
+    localFood: 'Try Sarvapindi and spicy Mirchi Bajji at the stalls outside the North Gate.',
     tips: [
       'Visit around 4:30 PM for golden-hour photography through the stone arches.',
       'Stay for the evening Sound & Light show narrating Queen Rudrama Devi’s reign.',
@@ -33,6 +35,7 @@ export const DESTINATIONS = [
     category: 'Temples',
     era: '1163 CE · King Rudra Deva',
     locality: 'Hanamkonda',
+    distanceFromStation: '5.5 km from Kazipet · 6.2 km from Warangal',
     rating: '4.9',
     estimatedDuration: '1 – 1.5 hrs',
     timings: '5:00 AM – 9:00 PM',
@@ -45,10 +48,37 @@ export const DESTINATIONS = [
       'Masterpiece of Kakatiya star-shaped architecture dedicated to Shiva, Vishnu, and Surya, featuring richly carved pillars and a monolithic basalt Nandi.',
     history:
       'Built in 1163 CE by King Rudra Deva, this Trikutalayam (three-shrined temple) stands on a raised star-shaped platform. Every pillar is intricately chiseled with mythological scenes, perforated stone screens, and polished rock-cut elephants.',
+    localFood: 'Classic South Indian tiffins and filter coffee at Chowrasta tiffin centers 500m away.',
     tips: [
       'Early morning visits offer peaceful darshan and soft light on the carvings.',
       'Observe the massive monolithic black basalt Nandi pavilion facing the main sanctum.',
       'Modest traditional attire is recommended inside the temple premises.',
+    ],
+  },
+  {
+    id: 'ramappa-temple',
+    name: 'Ramappa Temple (UNESCO World Heritage)',
+    teluguName: 'రామప్ప దేవాలయం (యునెస్కో వారసత్వ సంపద)',
+    category: 'Heritage',
+    era: '1213 CE · General Recherla Rudra',
+    locality: 'Palampet, Mulugu Road',
+    distanceFromStation: '67 km from Warangal (1 hr 25 min drive)',
+    rating: '5.0',
+    estimatedDuration: '2 – 3 hrs',
+    timings: '6:00 AM – 6:00 PM',
+    entryFee: '₹40 (Indians) · ₹600 (Foreigners)',
+    bestTime: '8:00 AM – 11:00 AM',
+    lat: 18.2593,
+    lng: 79.9433,
+    image: 'https://images.unsplash.com/photo-1623050804066-42b0b4ec6533?auto=format&fit=crop&w=1200&q=80',
+    summary:
+      'Telangana’s first UNESCO World Heritage Site, famous for sandbox foundation engineering, floating lightweight bricks, and musical granite pillars.',
+    history:
+      'Built in 1213 CE during the reign of Ganapati Deva by his general Recherla Rudra, it is the only temple in India named after its chief sculptor, Ramappa. Its Perini dance bracket figures inspired the classical Perini Sivatandavam dance.',
+    localFood: 'Fresh coconut water and Telangana meals near Ramappa Lake.',
+    tips: [
+      'Hire an ASI-certified local guide at the entrance to see the musical pillars and floating brick display.',
+      'Combine Ramappa Temple with Laknavaram Lake (35 km further) for a full-day excursion.',
     ],
   },
   {
@@ -58,6 +88,7 @@ export const DESTINATIONS = [
     category: 'Temples',
     era: '625 CE · Chalukya & Kakatiya Era',
     locality: 'Hanamkonda – Warangal Link',
+    distanceFromStation: '4.1 km from Warangal Rly Station',
     rating: '4.8',
     estimatedDuration: '1 – 1.5 hrs',
     timings: '5:30 AM – 1:00 PM, 3:00 PM – 8:30 PM',
@@ -70,9 +101,36 @@ export const DESTINATIONS = [
       'Ancient hilltop shrine overlooking the scenic Bhadrakali Lake, housing a 9-foot stone deity of Goddess Bhadrakali flanked by natural rock formations.',
     history:
       'Originally built in 625 CE by King Pulakeshin II of the Chalukya dynasty and later patronized by the Kakatiyas, the temple sits beside a serene lake bund recently developed into a landscaped waterfront walkway.',
+    localFood: 'Sweet corn, roasted peanuts, and evening chaat along the Bhadrakali Bund.',
     tips: [
       'Walk along the Bhadrakali Bund promenade right after darshan for sunset lake views.',
       'Expect higher crowds on Fridays, Tuesdays, and during Navaratri.',
+    ],
+  },
+  {
+    id: 'laknavaram-lake',
+    name: 'Laknavaram Lake & Hanging Bridge',
+    teluguName: 'లక్నవరం సరస్సు & వేలాడే వంతెన',
+    category: 'Nature',
+    era: '13th Century · Kakatiya Engineering',
+    locality: 'Govindaraopet, Mulugu',
+    distanceFromStation: '72 km from Warangal (1 hr 35 min drive)',
+    rating: '4.8',
+    estimatedDuration: '2.5 – 3 hrs',
+    timings: '8:00 AM – 6:30 PM',
+    entryFee: '₹20 Entry · ₹100–₹200 Boating',
+    bestTime: '3:30 PM – 6:00 PM',
+    lat: 18.1496,
+    lng: 80.0688,
+    image: 'https://images.unsplash.com/photo-1476514525535-07fb3b4ae5f1?auto=format&fit=crop&w=1200&q=80',
+    summary:
+      'Scenic emerald lake dotted with 13 lush islands connected by an iconic 160-meter yellow suspension bridge and speed-boating.',
+    history:
+      'Created in the 13th century by Kakatiya rulers by damming natural hill valleys, Laknavaram spans over 10,000 acres and irrigates thousands of hectares.',
+    localFood: 'Haritha Lake View Restaurant serves authentic Telangana chicken curry and bhakri.',
+    tips: [
+      'Walk across the yellow suspension bridge to Island #1 for panoramic views.',
+      'Pre-book Telangana Tourism cottages if you want an overnight island stay.',
     ],
   },
   {
@@ -82,6 +140,7 @@ export const DESTINATIONS = [
     category: 'Nature',
     era: 'Kakatiya Tank Irrigation Network',
     locality: 'Hanamkonda',
+    distanceFromStation: '3.8 km from Kazipet Junction',
     rating: '4.6',
     estimatedDuration: '1 hr',
     timings: '5:30 AM – 8:30 PM',
@@ -94,9 +153,36 @@ export const DESTINATIONS = [
       'Tranquil historic reservoir in Hanamkonda featuring a landscaped walking track, evening breeze, and migratory waterbirds.',
     history:
       'Part of the celebrated Kakatiya chain-tank water harvesting system that turned the semi-arid Deccan plateau into fertile agricultural land.',
+    localFood: 'Irani Chai and Osmania biscuits at Hanamkonda Chowrasta cafes.',
     tips: [
       'Ideal final stop to unwind after exploring Hanamkonda’s temples.',
-      'Great spot for evening walks and local street snacks near the bund.',
+      'Great spot for evening walks and photography.',
+    ],
+  },
+  {
+    id: 'pakhal-lake',
+    name: 'Pakhal Lake & Wildlife Sanctuary',
+    teluguName: 'పాకాల సరస్సు & వన్యప్రాణి అభయారణ్యం',
+    category: 'Wildlife',
+    era: '1213 CE · King Ganapati Deva',
+    locality: 'Narsampet, Warangal Rural',
+    distanceFromStation: '52 km from Warangal (1 hr 15 min drive)',
+    rating: '4.7',
+    estimatedDuration: '2.5 hrs',
+    timings: '6:30 AM – 5:30 PM',
+    entryFee: '₹30 per person',
+    bestTime: '7:00 AM – 10:30 AM',
+    lat: 17.9547,
+    lng: 79.9922,
+    image: 'https://images.unsplash.com/photo-1441974231531-c6227db76b6e?auto=format&fit=crop&w=1200&q=80',
+    summary:
+      'Man-made 30 sq. km lake surrounded by dense teak forests, spotted deer, nilgai, and over 150 bird species.',
+    history:
+      'Excavated in 1213 CE by Kakatiya ruler Ganapati Deva, Pakhal Lake sits inside an 860 sq. km forest sanctuary.',
+    localFood: 'Carry drinking water and snacks from Narsampet town before entering the forest zone.',
+    tips: [
+      'Visit post-monsoon (October to February) when the lake brims to full capacity.',
+      'Maintain silence along the forest bund to spot deer and migratory birds.',
     ],
   },
   {
@@ -106,6 +192,7 @@ export const DESTINATIONS = [
     category: 'Nature',
     era: 'Modern Heritage Park',
     locality: 'Fort Road, Warangal',
+    distanceFromStation: '3.5 km from Warangal Rly Station',
     rating: '4.5',
     estimatedDuration: '1 – 1.5 hrs',
     timings: '9:00 AM – 8:00 PM (Fountain Show at 7:00 PM)',
@@ -115,36 +202,5 @@ export const DESTINATIONS = [
     lng: 79.6054,
     image: 'https://images.unsplash.com/photo-1585320806297-9794b3e4eeae?auto=format&fit=crop&w=1200&q=80',
     summary:
-      'Landscaped 15-acre rock garden located close to Bhadrakali Temple, famous for its synchronized musical fountain and illuminated boulder formations.',
+      'Landscaped 15-acre rock garden close to Bhadrakali Temple, famous for its synchronized musical fountain and illuminated granite formations.',
     history:
-      'Developed around natural Deccan granite boulders to complement the nearby Bhadrakali and Warangal Fort heritage circuit.',
-    tips: [
-      'Pair this with Warangal Fort since both lie within 2 km of each other.',
-      'Arrive by 6:30 PM to get good seating for the 7:00 PM musical fountain show.',
-    ],
-  },
-  {
-    id: 'kakatiya-zoological-park',
-    name: 'Kakatiya Zoological Park (Vana Vigyan Kendra)',
-    teluguName: 'కాకతీయ జూలాజికల్ పార్క్',
-    category: 'Wildlife',
-    era: '50-Acre Urban Forest Reserve',
-    locality: 'Hunter Road, Hanamkonda',
-    rating: '4.5',
-    estimatedDuration: '1.5 – 2 hrs',
-    timings: '9:30 AM – 5:00 PM (Closed Mondays)',
-    entryFee: '₹30 (Adults) · ₹15 (Children)',
-    bestTime: '9:30 AM – 11:30 AM',
-    lat: 17.9918,
-    lng: 79.5612,
-    image: 'https://images.unsplash.com/photo-1534567153574-2b12153a87f0?auto=format&fit=crop&w=1200&q=80',
-    summary:
-      'Lush green zoological and botanical reserve right between Hanamkonda and Warangal, home to spotted deer, sloth bears, crocodiles, and aviary species.',
-    history:
-      'Established in 1985 as an environmental education center (Vana Vigyan Kendra) and upgraded into a recognized zoological park.',
-    tips: [
-      'Note that the park remains closed every Monday for maintenance.',
-      'Morning hours are best before afternoon temperatures rise.',
-    ],
-  },
-];

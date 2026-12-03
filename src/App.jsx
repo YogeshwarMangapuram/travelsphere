@@ -8,19 +8,30 @@ import Planner from './pages/Planner';
 import Saved from './pages/Saved';
 import AiAssistant from './pages/AiAssistant';
 import Profile from './pages/Profile';
+import Login from './pages/Login';
 
 export default function App() {
+  const [user, setUser] = useState(() => {
+    const raw = localStorage.getItem('ts_user');
+    return raw ? JSON.parse(raw) : null;
+  });
+
   const [savedIds, setSavedIds] = useState(() => {
     const raw = localStorage.getItem('ts_saved');
-    return raw ? JSON.parse(raw) : [];
+    return raw ? JSON.parse(raw) : ['warangal-fort', 'ramappa-temple'];
   });
 
   const [tripIds, setTripIds] = useState(() => {
     const raw = localStorage.getItem('ts_trip');
-    return raw ? JSON.parse(raw) : ['warangal-fort', 'thousand-pillar-temple'];
+    return raw ? JSON.parse(raw) : ['thousand-pillar-temple', 'bhadrakali-temple', 'warangal-fort'];
   });
 
   const [toast, setToast] = useState('');
+
+  useEffect(() => {
+    if (user) localStorage.setItem('ts_user', JSON.stringify(user));
+    else localStorage.removeItem('ts_user');
+  }, [user]);
 
   useEffect(() => {
     localStorage.setItem('ts_saved', JSON.stringify(savedIds));
@@ -33,6 +44,16 @@ export default function App() {
   const showToast = (msg) => {
     setToast(msg);
     setTimeout(() => setToast(''), 2500);
+  };
+
+  const handleLogin = (userData) => {
+    setUser(userData);
+    showToast(`Welcome back, ${userData.name}!`);
+  };
+
+  const handleLogout = () => {
+    setUser(null);
+    showToast('Signed out of TravelSphere');
   };
 
   const toggleSave = (id) => {
@@ -57,12 +78,19 @@ export default function App() {
   return (
     <BrowserRouter>
       <div className="min-h-screen bg-[#F6F4EE] text-[#123D35]">
-        <Navbar />
+        <Navbar user={user} onLogout={handleLogout} />
         <Routes>
           <Route
             path="/"
-            element={<Home savedIds={savedIds} onToggleSave={toggleSave} />}
+            element={
+              <Home
+                savedIds={savedIds}
+                onToggleSave={toggleSave}
+                onAddToTrip={addToTrip}
+              />
+            }
           />
+          <Route path="/login" element={<Login onLogin={handleLogin} />} />
           <Route
             path="/map"
             element={
@@ -89,12 +117,25 @@ export default function App() {
           />
           <Route
             path="/saved"
-            element={<Saved savedIds={savedIds} onToggleSave={toggleSave} />}
+            element={
+              <Saved
+                savedIds={savedIds}
+                onToggleSave={toggleSave}
+                onAddToTrip={addToTrip}
+              />
+            }
           />
           <Route path="/ai-guide" element={<AiAssistant />} />
           <Route
             path="/profile"
-            element={<Profile savedIds={savedIds} tripIds={tripIds} />}
+            element={
+              <Profile
+                user={user}
+                onLogout={handleLogout}
+                savedIds={savedIds}
+                tripIds={tripIds}
+              />
+            }
           />
         </Routes>
 
