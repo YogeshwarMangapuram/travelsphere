@@ -1,4 +1,3 @@
-cat << 'EOF' > src/pages/Guides.jsx
 import { useState } from 'react';
 import { Search, Star, CheckCircle2, MapPin, Calendar, MessageSquare, ShieldCheck } from 'lucide-react';
 
@@ -223,4 +222,3 @@ export default function Guides() {
     </div>
   );
 }
-EOF

@@ -1,4 +1,3 @@
-cat << 'EOF' > src/pages/Scanner.jsx
 import { useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Camera, Upload, Sparkles, CheckCircle2, ArrowRight, Volume2, RefreshCw } from 'lucide-react';
@@ -178,4 +177,3 @@ export default function Scanner() {
     </div>
   );
 }
-EOF
