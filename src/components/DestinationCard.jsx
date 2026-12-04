@@ -11,7 +11,7 @@ const FALLBACK_BY_CATEGORY = {
 
 export default function DestinationCard({ place, isSaved, onToggleSave, onAddToTrip }) {
   if (!place) return null;
-  const fallbackImg = FALLBACK_BY_CATEGORY[place.category] || FALLBACK_BY_CATEGORY.Heritage;
+  const fallbackImg = place.fallbackImage || FALLBACK_BY_CATEGORY[place.category] || FALLBACK_BY_CATEGORY.Heritage;
 
   return (
     <div className="group bg-white rounded-3xl overflow-hidden border border-[#123D35]/10 shadow-xs hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col">
