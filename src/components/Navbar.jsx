@@ -1,5 +1,16 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Compass, Map, Calendar, Heart, Sparkles, User, LogIn, LogOut } from 'lucide-react';
+import {
+  Compass,
+  Map,
+  Calendar,
+  Heart,
+  Sparkles,
+  Camera,
+  Users,
+  User,
+  LogIn,
+  LogOut,
+} from 'lucide-react';
 
 export default function Navbar({ user, onLogout }) {
   const { pathname } = useLocation();
@@ -7,9 +18,20 @@ export default function Navbar({ user, onLogout }) {
   const navItems = [
     { path: '/', label: 'Explore', icon: Compass },
     { path: '/map', label: 'Map', icon: Map },
+    { path: '/scanner', label: 'Scan', icon: Camera },
     { path: '/planner', label: 'Trips', icon: Calendar },
+    { path: '/guides', label: 'Guides', icon: Users },
     { path: '/saved', label: 'Saved', icon: Heart },
     { path: '/ai-guide', label: 'AI Guide', icon: Sparkles },
+    { path: '/profile', label: 'Profile', icon: User },
+  ];
+
+  const mobileItems = [
+    { path: '/', label: 'Home', icon: Compass },
+    { path: '/map', label: 'Map', icon: Map },
+    { path: '/scanner', label: 'Scan', icon: Camera },
+    { path: '/planner', label: 'Trips', icon: Calendar },
+    { path: '/guides', label: 'Guides', icon: Users },
     { path: '/profile', label: 'Profile', icon: User },
   ];
 
@@ -26,32 +48,31 @@ export default function Navbar({ user, onLogout }) {
                 TravelSphere
               </span>
               <span className="text-[11px] font-semibold text-[#123D35]/60 tracking-wider uppercase mt-0.5 block">
-                Warangal · Kakatiya Edition
+                Discover · Explore · Experience
               </span>
             </div>
           </Link>
 
-          <nav className="hidden lg:flex items-center gap-1 bg-white/90 p-1.5 rounded-2xl border border-[#123D35]/10 shadow-xs">
+          <nav className="hidden xl:flex items-center gap-1 bg-white/90 p-1.5 rounded-2xl border border-[#123D35]/10 shadow-xs">
             {navItems.map(({ path, label, icon: Icon }) => {
               const active = pathname === path;
               return (
                 <Link
                   key={path}
                   to={path}
-                  className={`flex items-center gap-2 text-sm font-semibold px-3.5 py-2 rounded-xl transition-all ${
+                  className={`flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-xl transition-all ${
                     active
                       ? 'bg-[#123D35] text-[#F6F4EE] shadow-xs'
                       : 'text-[#123D35]/75 hover:text-[#123D35] hover:bg-[#F6F4EE]'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 ${active ? 'text-[#DDAA62]' : ''}`} />
+                  <Icon className={`w-3.5 h-3.5 ${active ? 'text-[#DDAA62]' : ''}`} />
                   {label}
                 </Link>
               );
             })}
           </nav>
 
-          {/* Auth Controls */}
           <div className="flex items-center gap-2">
             {user ? (
               <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-full border border-[#123D35]/15 shadow-xs">
@@ -85,9 +106,8 @@ export default function Navbar({ user, onLogout }) {
         </div>
       </header>
 
-      {/* Mobile Bottom Nav */}
-      <nav className="lg:hidden fixed bottom-3 inset-x-3 z-40 bg-[#123D35]/95 backdrop-blur-md text-[#F6F4EE] rounded-2xl shadow-xl px-1.5 py-2 flex justify-around border border-white/10">
-        {navItems.map(({ path, label, icon: Icon }) => {
+      <nav className="xl:hidden fixed bottom-3 inset-x-3 z-40 bg-[#123D35]/95 backdrop-blur-md text-[#F6F4EE] rounded-2xl shadow-xl px-1.5 py-2 flex justify-around border border-white/10">
+        {mobileItems.map(({ path, label, icon: Icon }) => {
           const active = pathname === path;
           return (
             <Link

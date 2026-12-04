@@ -9,6 +9,8 @@ import Saved from './pages/Saved';
 import AiAssistant from './pages/AiAssistant';
 import Profile from './pages/Profile';
 import Login from './pages/Login';
+import Scanner from './pages/Scanner';
+import Guides from './pages/Guides';
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -121,6 +123,7 @@ export default function App() {
               path="/"
               element={
                 <Home
+                  user={user}
                   savedIds={savedIds}
                   onToggleSave={toggleSave}
                   onAddToTrip={addToTrip}
@@ -138,6 +141,8 @@ export default function App() {
                 />
               }
             />
+            <Route path="/scanner" element={<Scanner />} />
+            <Route path="/guides" element={<Guides />} />
             <Route
               path="/destination/:id"
               element={
@@ -177,7 +182,7 @@ export default function App() {
           </Routes>
 
           {toast && (
-            <div className="fixed bottom-20 lg:bottom-6 right-4 z-50 bg-[#123D35] text-[#F6F4EE] text-sm font-medium px-4 py-3 rounded-xl shadow-lg border border-[#DDAA62]/40">
+            <div className="fixed bottom-20 xl:bottom-6 right-4 z-50 bg-[#123D35] text-[#F6F4EE] text-sm font-medium px-4 py-3 rounded-xl shadow-lg border border-[#DDAA62]/40">
               {toast}
             </div>
           )}

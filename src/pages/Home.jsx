@@ -1,217 +1,190 @@
 import { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, X, Sparkles, Compass, Calendar, Map, Heart, ArrowRight } from 'lucide-react';
+import {
+  Search,
+  X,
+  Sparkles,
+  Compass,
+  Calendar,
+  Map,
+  Camera,
+  Users,
+  ArrowRight,
+  MapPin,
+} from 'lucide-react';
 import { DESTINATIONS, CATEGORIES } from '../data/destinations';
 import DestinationCard from '../components/DestinationCard';
 
-export default function Home({ savedIds, onToggleSave }) {
-    const [query, setQuery] = useState('');
-    const [selectedCategory, setSelectedCategory] = useState('All');
+export default function Home({ user, savedIds = [], onToggleSave, onAddToTrip }) {
+  const [query, setQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('All');
 
-    const filteredDestinations = useMemo(() => {
-        return DESTINATIONS.filter((place) => {
-            const matchesCategory =
-                selectedCategory === 'All' || place.category === selectedCategory;
-            const q = query.trim().toLowerCase();
-            const matchesQuery =
-                !q ||
-                place.name.toLowerCase().includes(q) ||
-                place.locality.toLowerCase().includes(q) ||
-                place.summary.toLowerCase().includes(q);
-            return matchesCategory && matchesQuery;
-        });
-    }, [query, selectedCategory]);
+  const safeList = Array.isArray(DESTINATIONS) ? DESTINATIONS.filter(Boolean) : [];
 
-    return (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 pb-28 space-y-8">
-            {/* Cinematic Photographic Hero Banner */}
-            <section className="relative rounded-[2rem] overflow-hidden bg-[#123D35] text-[#F6F4EE] shadow-lg min-h-[360px] flex items-center">
-                <img
-                    src="https://images.unsplash.com/photo-1587474260584-136574528ed5?auto=format&fit=crop&w=1800&q=85"
-                    alt="Warangal Heritage"
-                    className="absolute inset-0 w-full h-full object-cover opacity-45"
-                />
-                <div className="absolute inset-0 bg-gradient-to-r from-[#0B2621]/95 via-[#123D35]/80 to-[#123D35]/30" />
+  const filteredDestinations = useMemo(() => {
+    return safeList.filter((place) => {
+      const matchesCategory =
+        selectedCategory === 'All' || place.category === selectedCategory;
+      const q = query.trim().toLowerCase();
+      const matchesQuery =
+        !q ||
+        (place.name || '').toLowerCase().includes(q) ||
+        (place.locality || '').toLowerCase().includes(q) ||
+        (place.summary || '').toLowerCase().includes(q);
+      return matchesCategory && matchesQuery;
+    });
+  }, [safeList, query, selectedCategory]);
 
-                <div className="relative z-10 p-6 sm:p-10 md:p-12 max-w-3xl space-y-5">
-                    <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest bg-white/15 backdrop-blur-md text-[#DDAA62] px-4 py-1.5 rounded-full border border-white/15">
-                        <Compass className="w-3.5 h-3.5" />
-                        <span>Warangal’s Heritage in Your Hands</span>
-                    </div>
+  const quickActions = [
+    { label: 'Explore Nearby', to: '/map', icon: Map, bg: 'bg-[#123D35] text-[#DDAA62]' },
+    { label: 'Scan a Place', to: '/scanner', icon: Camera, bg: 'bg-[#DDAA62] text-[#123D35]' },
+    { label: 'Ask AI Guide', to: '/ai-guide', icon: Sparkles, bg: 'bg-[#123D35] text-[#DDAA62]' },
+    { label: 'Plan a Trip', to: '/planner', icon: Calendar, bg: 'bg-[#123D35] text-[#DDAA62]' },
+    { label: 'Find a Guide', to: '/guides', icon: Users, bg: 'bg-[#123D35] text-[#DDAA62]' },
+  ];
 
-                    <h1 className="text-3xl sm:text-5xl font-extrabold leading-[1.12] tracking-tight text-white">
-                        Discover, Understand & Experience <span className="text-[#DDAA62]">Warangal.</span>
-                    </h1>
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 pb-28 space-y-8">
+      {/* Greeting + Hero Banner matching Reference Design */}
+      <section className="relative rounded-[2rem] overflow-hidden bg-[#123D35] text-[#F6F4EE] shadow-xl p-6 sm:p-10">
+        <img
+          src="https://images.unsplash.com/photo-1599661046289-e31897846e41?auto=format&fit=crop&w=1800&q=85"
+          alt="Warangal Kakatiya Heritage"
+          className="absolute inset-0 w-full h-full object-cover opacity-35"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#0B2621]/95 via-[#123D35]/85 to-[#123D35]/45" />
 
-                    <p className="text-sm sm:text-base text-white/85 max-w-xl leading-relaxed">
-                        Explore 12th-century Kakatiya monuments, ancient temples, and serene lakes—backed by verified history, route handoffs, and bilingual AI guidance.
-                    </p>
+        <div className="relative z-10 max-w-3xl space-y-5">
+          <div className="inline-flex items-center gap-2 bg-white/10 backdrop-blur-md px-3.5 py-1.5 rounded-full text-xs font-bold text-[#DDAA62]">
+            <MapPin className="w-3.5 h-3.5" /> Warangal & Hanamkonda, Telangana
+          </div>
 
-                    {/* Glassmorphic Search Bar */}
-                    <div className="pt-2 max-w-xl">
-                        <div className="relative flex items-center bg-white rounded-2xl shadow-xl p-1.5">
-                            <Search className="w-5 h-5 text-[#123D35]/45 ml-3.5 shrink-0" />
-                            <input
-                                type="text"
-                                value={query}
-                                onChange={(e) => setQuery(e.target.value)}
-                                placeholder="Search Warangal Fort, Thousand Pillar Temple, lakes..."
-                                className="w-full bg-transparent text-[#123D35] placeholder-[#123D35]/45 px-3 py-2.5 text-sm font-medium focus:outline-none"
-                            />
-                            {query && (
-                                <button
-                                    type="button"
-                                    onClick={() => setQuery('')}
-                                    aria-label="Clear search"
-                                    className="p-2 text-[#123D35]/50 hover:text-[#123D35]"
-                                >
-                                    <X className="w-4 h-4" />
-                                </button>
-                            )}
-                            <span className="hidden sm:inline-flex bg-[#123D35] text-[#F6F4EE] text-xs font-bold px-4 py-2.5 rounded-xl">
-                                Search
-                            </span>
-                        </div>
-                    </div>
-                </div>
-            </section>
+          <div className="space-y-2">
+            <p className="text-sm font-semibold text-[#DDAA62]">
+              Namaskaram{user?.name ? `, ${user.name}` : ', Traveler'}
+            </p>
+            <h1 className="text-3xl sm:text-5xl font-extrabold text-white leading-tight tracking-tight">
+              Where would you like to explore today?
+            </h1>
+            <p className="text-sm sm:text-base text-white/80 max-w-2xl">
+              Discover 12th-century Kakatiya forts, UNESCO temples, emerald lakes, waterfalls, and verified local guides—all in one place.
+            </p>
+          </div>
 
-            {/* Quick Action Ecosystem Strip (Matches Showcase Mockup) */}
-            <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-                <Link
-                    to="/ai-guide"
-                    className="bg-white hover:bg-[#123D35] group p-4 rounded-2xl border border-[#123D35]/10 shadow-xs transition-all flex items-center gap-3.5"
-                >
-                    <div className="w-11 h-11 rounded-xl bg-[#DDAA62]/20 group-hover:bg-[#DDAA62] text-[#123D35] flex items-center justify-center shrink-0 transition">
-                        <Sparkles className="w-5 h-5" />
-                    </div>
-                    <div>
-                        <p className="font-bold text-sm text-[#123D35] group-hover:text-white transition">
-                            AI Travel Guide
-                        </p>
-                        <p className="text-xs text-[#123D35]/65 group-hover:text-white/75 transition">
-                            English & తెలుగు
-                        </p>
-                    </div>
-                </Link>
-
-                <Link
-                    to="/planner"
-                    className="bg-white hover:bg-[#123D35] group p-4 rounded-2xl border border-[#123D35]/10 shadow-xs transition-all flex items-center gap-3.5"
-                >
-                    <div className="w-11 h-11 rounded-xl bg-[#DDAA62]/20 group-hover:bg-[#DDAA62] text-[#123D35] flex items-center justify-center shrink-0 transition">
-                        <Calendar className="w-5 h-5" />
-                    </div>
-                    <div>
-                        <p className="font-bold text-sm text-[#123D35] group-hover:text-white transition">
-                            Trip Planner
-                        </p>
-                        <p className="text-xs text-[#123D35]/65 group-hover:text-white/75 transition">
-                            Build day itinerary
-                        </p>
-                    </div>
-                </Link>
-
-                <Link
-                    to="/saved"
-                    className="bg-white hover:bg-[#123D35] group p-4 rounded-2xl border border-[#123D35]/10 shadow-xs transition-all flex items-center gap-3.5"
-                >
-                    <div className="w-11 h-11 rounded-xl bg-[#DDAA62]/20 group-hover:bg-[#DDAA62] text-[#123D35] flex items-center justify-center shrink-0 transition">
-                        <Heart className="w-5 h-5" />
-                    </div>
-                    <div>
-                        <p className="font-bold text-sm text-[#123D35] group-hover:text-white transition">
-                            Saved Places
-                        </p>
-                        <p className="text-xs text-[#123D35]/65 group-hover:text-white/75 transition">
-                            {savedIds.length} bookmarked
-                        </p>
-                    </div>
-                </Link>
-
-                <a
-                    href="https://www.google.com/maps/search/Tourist+attractions+in+Warangal,+Telangana"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="bg-white hover:bg-[#123D35] group p-4 rounded-2xl border border-[#123D35]/10 shadow-xs transition-all flex items-center gap-3.5"
-                >
-                    <div className="w-11 h-11 rounded-xl bg-[#DDAA62]/20 group-hover:bg-[#DDAA62] text-[#123D35] flex items-center justify-center shrink-0 transition">
-                    </div>
-                    <div>
-                        <p className="font-bold text-sm text-[#123D35] group-hover:text-white transition">
-                            Explore Map
-                        </p>
-                        <p className="text-xs text-[#123D35]/65 group-hover:text-white/75 transition">
-                            Open Google Maps
-                        </p>
-                    </div>
-                </a>
-            </section>
-
-            {/* Filter Bar & Section Title */}
-            <section className="space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
-                        <h2 className="text-2xl font-extrabold text-[#123D35]">
-                            {selectedCategory === 'All' ? 'Curated Warangal & Hanamkonda' : `${selectedCategory} Destinations`}
-                        </h2>
-                        <p className="text-xs sm:text-sm text-[#123D35]/65">
-                            Showing {filteredDestinations.length} verified {filteredDestinations.length === 1 ? 'location' : 'locations'}
-                        </p>
-                    </div>
-
-                    {/* Category Filter Chips */}
-                    <div className="flex items-center gap-2 overflow-x-auto pb-1">
-                        {CATEGORIES.map((category) => {
-                            const active = selectedCategory === category;
-                            return (
-                                <button
-                                    key={category}
-                                    type="button"
-                                    onClick={() => setSelectedCategory(category)}
-                                    className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap transition-all ${active
-                                            ? 'bg-[#123D35] text-[#F6F4EE] shadow-xs'
-                                            : 'bg-white text-[#123D35]/80 border border-[#123D35]/15 hover:border-[#123D35]/40'
-                                        }`}
-                                >
-                                    {category}
-                                </button>
-                            );
-                        })}
-                    </div>
-                </div>
-
-                {/* Destination Cards Grid */}
-                {filteredDestinations.length > 0 ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                        {filteredDestinations.map((place) => (
-                            <DestinationCard
-                                key={place.id}
-                                destination={place}
-                                isSaved={savedIds.includes(place.id)}
-                                onToggleSave={onToggleSave}
-                            />
-                        ))}
-                    </div>
-                ) : (
-                    <div className="bg-white rounded-3xl border border-[#123D35]/10 p-12 text-center space-y-3">
-                        <p className="text-lg font-bold text-[#123D35]">No places match these filters.</p>
-                        <p className="text-sm text-[#123D35]/65 max-w-md mx-auto">
-                            Try clearing your search query or switching back to all Warangal & Hanamkonda attractions.
-                        </p>
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setQuery('');
-                                setSelectedCategory('All');
-                            }}
-                            className="mt-2 inline-flex items-center gap-2 bg-[#123D35] text-[#F6F4EE] text-sm font-semibold px-5 py-2.5 rounded-xl"
-                        >
-                            Reset Filters <ArrowRight className="w-4 h-4" />
-                        </button>
-                    </div>
-                )}
-            </section>
+          {/* Search Input */}
+          <div className="bg-white rounded-2xl p-2 flex items-center gap-2 shadow-lg max-w-2xl">
+            <Search className="w-5 h-5 text-[#123D35]/50 ml-2.5 shrink-0" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search destinations, temples, lakes, or localities..."
+              className="flex-1 bg-transparent text-sm text-[#123D35] px-2 py-2.5 focus:outline-none"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                className="p-1.5 text-[#123D35]/50 hover:text-[#123D35]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+            <Link
+              to="/map"
+              className="bg-[#123D35] text-[#F6F4EE] text-xs font-extrabold px-4 py-3 rounded-xl flex items-center gap-1.5 hover:bg-[#0B2621] transition shrink-0"
+            >
+              <span>Map View</span>
+              <ArrowRight className="w-3.5 h-3.5 text-[#DDAA62]" />
+            </Link>
+          </div>
         </div>
-    );
+      </section>
+
+      {/* 5 Quick-Action Hub Buttons (Explore Nearby, Scan a Place, Ask AI, Plan a Trip, Find a Guide) */}
+      <section className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+        {quickActions.map(({ label, to, icon: Icon, bg }) => (
+          <Link
+            key={label}
+            to={to}
+            className="bg-white hover:border-[#DDAA62] border border-[#123D35]/10 rounded-2xl p-4 flex flex-col items-center justify-center gap-2.5 shadow-xs hover:shadow-md transition group"
+          >
+            <div
+              className={`w-12 h-12 rounded-2xl flex items-center justify-center shadow-xs group-hover:scale-105 transition ${bg}`}
+            >
+              <Icon className="w-5 h-5" />
+            </div>
+            <span className="text-xs font-extrabold text-[#123D35] text-center">{label}</span>
+          </Link>
+        ))}
+      </section>
+
+      {/* Category Filter Chips + Verified Count */}
+      <section className="space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-[#123D35]">
+              Curated Warangal & Hanamkonda
+            </h2>
+            <p className="text-xs sm:text-sm text-[#123D35]/65 mt-0.5">
+              Showing {filteredDestinations.length} verified locations across Greater Warangal & Mulugu
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+            {CATEGORIES.map((category) => {
+              const active = selectedCategory === category;
+              return (
+                <button
+                  key={category}
+                  type="button"
+                  onClick={() => setSelectedCategory(category)}
+                  className={`px-4 py-2 rounded-full text-xs font-extrabold whitespace-nowrap transition ${
+                    active
+                      ? 'bg-[#123D35] text-[#F6F4EE] shadow-xs'
+                      : 'bg-white text-[#123D35] border border-[#123D35]/15 hover:border-[#DDAA62]'
+                  }`}
+                >
+                  {category}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Destinations Grid */}
+        {filteredDestinations.length === 0 ? (
+          <div className="bg-white rounded-3xl border border-[#123D35]/10 p-12 text-center space-y-3">
+            <Compass className="w-10 h-10 text-[#DDAA62] mx-auto" />
+            <h3 className="text-lg font-extrabold text-[#123D35]">No destinations found</h3>
+            <p className="text-sm text-[#123D35]/65">
+              Try a different search keyword or reset your category filter.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setQuery('');
+                setSelectedCategory('All');
+              }}
+              className="bg-[#123D35] text-[#F6F4EE] text-xs font-bold px-5 py-2.5 rounded-xl"
+            >
+              Show All {safeList.length} Places
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredDestinations.map((place) => (
+              <DestinationCard
+                key={place.id}
+                place={place}
+                isSaved={savedIds.includes(place.id)}
+                onToggleSave={onToggleSave}
+                onAddToTrip={onAddToTrip}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
 }
