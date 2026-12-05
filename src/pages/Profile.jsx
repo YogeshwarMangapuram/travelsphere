@@ -16,6 +16,8 @@ import {
   getAllBookings,
   updateBookingStatus,
   markGuideBookingsRead,
+  syncBookingsFromCloud,
+  subscribeToCloudBookings,
 } from '../lib/guideStore';
 
 export default function Profile({ user, onLogout, savedIds = [], tripIds = [] }) {
@@ -23,6 +25,8 @@ export default function Profile({ user, onLogout, savedIds = [], tripIds = [] })
 
   useEffect(() => {
     const sync = () => setBookings(getAllBookings());
+    syncBookingsFromCloud().then(setBookings);
+    const unsub = subscribeToCloudBookings(setBookings);
     window.addEventListener('ts-storage-sync', sync);
     window.addEventListener('storage', sync);
     if (user?.role === 'guide' && user?.id) {
@@ -31,6 +35,7 @@ export default function Profile({ user, onLogout, savedIds = [], tripIds = [] })
     return () => {
       window.removeEventListener('ts-storage-sync', sync);
       window.removeEventListener('storage', sync);
+      unsub();
     };
   }, [user]);
 

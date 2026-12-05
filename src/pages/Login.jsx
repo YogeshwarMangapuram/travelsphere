@@ -18,6 +18,7 @@ import {
   generateGuideId,
   getAllGuides,
   registerOrUpdateGuide,
+  syncGuidesFromCloud,
 } from '../lib/guideStore';
 
 export default function Login({ onLogin }) {
@@ -42,7 +43,8 @@ export default function Login({ onLogin }) {
     'Verified Warangal local guide offering personalized heritage walks, temple history, and local food trails.'
   );
 
-  const handleRoleChange = (nextRole) => {
+  const handleRoleChange = async (nextRole) => {
+    if (nextRole === 'guide') await syncGuidesFromCloud();
     setRole(nextRole);
     setMode('signin');
     setError('');

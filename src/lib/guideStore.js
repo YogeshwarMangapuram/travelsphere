@@ -193,15 +193,144 @@ function readList(key, fallback) {
 
 export function generateGuideId() {
   const num = Math.floor(1000 + Math.random() * 9000);
-  return `TS-WGL-${num}`; }  export function getAllGuides() { const custom = readList(GUIDES_KEY, []); const map = new Map(); [...DEFAULT_GUIDES, ...custom].forEach((g) => map.set(g.id, g)); return Array.from(map.values()); }  export async function registerOrUpdateGuide(guideProfile) { const custom = readList(GUIDES_KEY, []); const idx = custom.findIndex( (g) => g.id === guideProfile.id || g.email === guideProfile.email ); if (idx >= 0) custom[idx] = { ...custom[idx], ...guideProfile }; else custom.unshift(guideProfile); localStorage.setItem(GUIDES_KEY, JSON.stringify(custom));  if (supabase) { try { await supabase.from('guides').upsert({ guide_id: guideProfile.id, name: guideProfile.name, email: guideProfile.email, specialty: guideProfile.specialty, languages: guideProfile.languages, location: guideProfile.location, price: guideProfile.price, bio: guideProfile.bio, }); } catch {} } window.dispatchEvent(new Event('ts-storage-sync')); return guideProfile; }  export function getAllBookings() { return readList(BOOKINGS_KEY, []); }  export async function createBooking(booking) { const newBooking = { id: `BK-${Date.now().toString().slice(-6)}`,
+  return `TS-WGL-${num}`;
+}
+
+export function getAllGuides() {
+  const custom = readList(GUIDES_KEY, []);
+  const map = new Map();
+  [...DEFAULT_GUIDES, ...custom].forEach((g) => map.set(g.id, g));
+  return Array.from(map.values());
+}
+
+export async function syncGuidesFromCloud() {
+  if (!supabase) return getAllGuides();
+  try {
+    const { data, error } = await supabase.from('guides').select('*');
+    if (!error && Array.isArray(data) && data.length > 0) {
+      const mapped = data.map((row) => ({
+        id: row.guide_id,
+        role: 'guide',
+        name: row.name,
+        email: row.email,
+        specialty: row.specialty || 'Heritage Guide',
+        languages: row.languages || ['Telugu', 'English'],
+        tags: [row.specialty || 'Heritage Guide', 'Warangal Fort'],
+        location: row.location || 'Warangal',
+        price: Number(row.price) || 800,
+        rating: '5.0',
+        reviews: 1,
+        experience: 'Verified Local',
+        verified: true,
+        avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80',
+        bio: row.bio || 'Verified Warangal local guide.',
+      }));
+      localStorage.setItem(GUIDES_KEY, JSON.stringify(mapped));
+      window.dispatchEvent(new Event('ts-storage-sync'));
+    }
+  } catch {}
+  return getAllGuides();
+}
+
+export async function registerOrUpdateGuide(guideProfile) {
+  const custom = readList(GUIDES_KEY, []);
+  const idx = custom.findIndex(
+    (g) => g.id === guideProfile.id || g.email === guideProfile.email
+  );
+  if (idx >= 0) custom[idx] = { ...custom[idx], ...guideProfile };
+  else custom.unshift(guideProfile);
+  localStorage.setItem(GUIDES_KEY, JSON.stringify(custom));
+
+  if (supabase) {
+    try {
+      await supabase.from('guides').upsert({
+        guide_id: guideProfile.id,
+        name: guideProfile.name,
+        email: guideProfile.email,
+        specialty: guideProfile.specialty,
+        languages: guideProfile.languages,
+        location: guideProfile.location,
+        price: guideProfile.price,
+        bio: guideProfile.bio,
+      });
+    } catch {}
+  }
+  window.dispatchEvent(new Event('ts-storage-sync'));
+  return guideProfile;
+}
+
+export function getAllBookings() {
+  return readList(BOOKINGS_KEY, []);
+}
+
+function mapCloudBooking(row) {
+  return {
+    id: row.booking_code,
+    guideId: row.guide_id,
+    guideName: row.guide_name,
+    travelerName: row.traveler_name,
+    travelerEmail: row.traveler_email,
+    date: row.trip_date,
+    guests: row.guests || '2',
+    notes: row.notes || '',
+    totalFee: row.total_fee || 800,
+    status: row.status || 'Pending',
+    unreadByGuide: row.unread_by_guide ?? true,
+    createdAt: row.created_at,
+  };
+}
+
+export async function syncBookingsFromCloud() {
+  if (!supabase) return getAllBookings();
+  try {
+    const { data, error } = await supabase
+      .from('guide_bookings')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (!error && Array.isArray(data)) {
+      const cloudList = data.map(mapCloudBooking);
+      const localList = readList(BOOKINGS_KEY, []);
+      const mergedMap = new Map();
+      [...cloudList, ...localList].forEach((b) => mergedMap.set(b.id, b));
+      const merged = Array.from(mergedMap.values());
+      localStorage.setItem(BOOKINGS_KEY, JSON.stringify(merged));
+      window.dispatchEvent(new Event('ts-storage-sync'));
+      return merged;
+    }
+  } catch {}
+  return getAllBookings();
+}
+
+export function subscribeToCloudBookings(onChange) {
+  if (!supabase) return () => {};
+  const channel = supabase
+    .channel('guide-bookings-live')
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'guide_bookings' },
+      async () => {
+        const latest = await syncBookingsFromCloud();
+        if (onChange) onChange(latest);
+      }
+    )
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}
+
+export async function createBooking(booking) {
+  const newBooking = {
+    id: `BK-${Date.now().toString().slice(-6)}`,
     status: 'Pending',
     unreadByGuide: true,
     createdAt: new Date().toISOString(),
     ...booking,
   };
   const current = readList(BOOKINGS_KEY, []);
-  const updated = [newBooking, ...current];
-  localStorage.setItem(BOOKINGS_KEY, JSON.stringify(updated));
+  localStorage.setItem(BOOKINGS_KEY, JSON.stringify([newBooking, ...current]));
 
   if (supabase) {
     try {
@@ -212,9 +341,11 @@ export function generateGuideId() {
         traveler_name: newBooking.travelerName,
         traveler_email: newBooking.travelerEmail,
         trip_date: newBooking.date,
-        guests: newBooking.guests,
+        guests: String(newBooking.guests),
         notes: newBooking.notes,
+        total_fee: Number(newBooking.totalFee) || 800,
         status: 'Pending',
+        unread_by_guide: true,
       });
     } catch {}
   }
@@ -233,7 +364,7 @@ export async function updateBookingStatus(bookingId, status) {
     try {
       await supabase
         .from('guide_bookings')
-        .update({ status })
+        .update({ status, unread_by_guide: false })
         .eq('booking_code', bookingId);
     } catch {}
   }
@@ -241,11 +372,20 @@ export async function updateBookingStatus(bookingId, status) {
   return updated;
 }
 
-export function markGuideBookingsRead(guideId) {
+export async function markGuideBookingsRead(guideId) {
   const current = readList(BOOKINGS_KEY, []);
   const updated = current.map((b) =>
     b.guideId === guideId ? { ...b, unreadByGuide: false } : b
   );
   localStorage.setItem(BOOKINGS_KEY, JSON.stringify(updated));
+
+  if (supabase) {
+    try {
+      await supabase
+        .from('guide_bookings')
+        .update({ unread_by_guide: false })
+        .eq('guide_id', guideId);
+    } catch {}
+  }
   window.dispatchEvent(new Event('ts-storage-sync'));
 }

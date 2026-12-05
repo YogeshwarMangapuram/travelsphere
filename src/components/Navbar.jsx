@@ -13,7 +13,7 @@ import {
   LogOut,
   Bell,
 } from 'lucide-react';
-import { getAllBookings } from '../lib/guideStore';
+import { getAllBookings, syncBookingsFromCloud, subscribeToCloudBookings } from '../lib/guideStore';
 
 export default function Navbar({ user, onLogout }) {
   const { pathname } = useLocation();
@@ -31,11 +31,14 @@ export default function Navbar({ user, onLogout }) {
       setUnreadCount(count);
     };
     computeUnread();
+    syncBookingsFromCloud().then(computeUnread);
+    const unsub = subscribeToCloudBookings(computeUnread);
     window.addEventListener('ts-storage-sync', computeUnread);
     window.addEventListener('storage', computeUnread);
     return () => {
       window.removeEventListener('ts-storage-sync', computeUnread);
       window.removeEventListener('storage', computeUnread);
+      unsub();
     };
   }, [user]);
 
