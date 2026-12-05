@@ -27,9 +27,9 @@ export const DEFAULT_GUIDES = [
   {
     id: 'TS-WGL-102',
     name: 'Lakshmi Narayana',
-    specialty: 'Temple Guide',
     email: 'lakshmi.guide@travelsphere.in',
     role: 'guide',
+    specialty: 'Temple Guide',
     tags: ['Thousand Pillar Temple', 'Bhadrakali Temple', 'Inavolu'],
     languages: ['Telugu', 'English'],
     location: 'Hanamkonda',
@@ -75,6 +75,108 @@ export const DEFAULT_GUIDES = [
     avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=80',
     bio: 'Eco-tourism & rock-art guide leading guided treks at Pandavula Gutta caves, Pakhal birding trails, and Bogatha Waterfall excursions.',
   },
+  {
+    id: 'TS-WGL-105',
+    name: 'Karthikeya Sharma',
+    email: 'karthikeya.guide@travelsphere.in',
+    role: 'guide',
+    specialty: 'Heritage Guide',
+    tags: ['Ramappa Temple (UNESCO)', 'Kota Gullu Ghanpur', 'Sandbox Architecture'],
+    languages: ['Telugu', 'English', 'Sanskrit'],
+    location: 'Palampet & Ghanpur Circuit',
+    rating: '4.9',
+    reviews: 112,
+    experience: '10+ years',
+    price: 900,
+    verified: true,
+    avatar: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=400&q=80',
+    bio: 'UNESCO World Heritage specialist explaining Ramappa floating bricks, Madanika bracket figures, and the sister temples of Kota Gullu in Ghanpur.',
+  },
+  {
+    id: 'TS-WGL-106',
+    name: 'Padmaja Devi',
+    email: 'padmaja.guide@travelsphere.in',
+    role: 'guide',
+    specialty: 'Temple Guide',
+    tags: ['Bhadrakali Temple', 'Padmakshi Jain Caves', 'Siddheshwara Temple'],
+    languages: ['Telugu', 'English', 'Hindi'],
+    location: 'Bhadrakali & Hanamkonda Hills',
+    rating: '4.9',
+    reviews: 89,
+    experience: '8+ years',
+    price: 750,
+    verified: true,
+    avatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=400&q=80',
+    bio: 'Guides spiritual & heritage walks covering Chalukya-era Bhadrakali Temple, Padmakshi hillock Jain bas-reliefs, and sunset lake viewpoints.',
+  },
+  {
+    id: 'TS-WGL-107',
+    name: 'Mohammed Irfan',
+    email: 'irfan.guide@travelsphere.in',
+    role: 'guide',
+    specialty: 'Heritage Guide',
+    tags: ['Khush Mahal', 'Kazipet Dargah', 'Warangal Fort Citadel'],
+    languages: ['Telugu', 'Urdu', 'Hindi', 'English'],
+    location: 'Fort Warangal & Kazipet',
+    rating: '4.8',
+    reviews: 81,
+    experience: '8+ years',
+    price: 850,
+    verified: true,
+    avatar: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=400&q=80',
+    bio: 'Deccan history expert covering Kakatiya-Tughlaq-Qutb Shahi transitions at Khush Mahal, Ekashila hillock, and Hazrat Syed Shah Afzal Biabani Dargah.',
+  },
+  {
+    id: 'TS-WGL-108',
+    name: 'Bhavani Prasad',
+    email: 'bhavani.guide@travelsphere.in',
+    role: 'guide',
+    specialty: 'Food & Culture',
+    tags: ['Pembarthi Brass Craft', 'Warangal Durries', 'Village Artisan Tours'],
+    languages: ['Telugu', 'English'],
+    location: 'Pembarthi & Kothawada',
+    rating: '4.9',
+    reviews: 68,
+    experience: '7+ years',
+    price: 650,
+    verified: true,
+    avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=400&q=80',
+    bio: 'Connects travelers directly with master sheet-metal artisans in Pembarthi village and traditional pit-loom weavers of GI-certified Warangal Durries.',
+  },
+  {
+    id: 'TS-WGL-109',
+    name: 'Divya Sree',
+    email: 'divya.guide@travelsphere.in',
+    role: 'guide',
+    specialty: 'Nature & Eco',
+    tags: ['Bogatha Waterfall', 'Eturnagaram Sanctuary', 'Dharmasagar Birding'],
+    languages: ['Telugu', 'English', 'Hindi'],
+    location: 'Eturnagaram & Mulugu Forest',
+    rating: '4.9',
+    reviews: 74,
+    experience: '6+ years',
+    price: 1100,
+    verified: true,
+    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
+    bio: 'Wildlife & waterfall expedition lead organizing safe full-day nature trips to Bogatha Waterfall, Eturnagaram teak forests, and Dharmasagar wetlands.',
+  },
+  {
+    id: 'TS-WGL-110',
+    name: 'Venkatesh Goud',
+    email: 'venkatesh.guide@travelsphere.in',
+    role: 'guide',
+    specialty: 'Temple Guide',
+    tags: ['Kaleshwaram Triveni Sangamam', 'Medaram Shrine', 'Mettugutta'],
+    languages: ['Telugu', 'Hindi'],
+    location: 'Kaleshwaram & Medaram Circuit',
+    rating: '4.8',
+    reviews: 97,
+    experience: '12+ years',
+    price: 1000,
+    verified: true,
+    avatar: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=400&q=80',
+    bio: 'Senior pilgrimage & tribal heritage coordinator specializing in Kaleshwaram Mukteswara Swamy temple rituals and Sammakka-Saralamma Medaram history.',
+  },
 ];
 
 const GUIDES_KEY = 'ts_registered_guides';
@@ -91,50 +193,7 @@ function readList(key, fallback) {
 
 export function generateGuideId() {
   const num = Math.floor(1000 + Math.random() * 9000);
-  return `TS-WGL-${num}`;
-}
-
-export function getAllGuides() {
-  const custom = readList(GUIDES_KEY, []);
-  const map = new Map();
-  [...DEFAULT_GUIDES, ...custom].forEach((g) => map.set(g.id, g));
-  return Array.from(map.values());
-}
-
-export async function registerOrUpdateGuide(guideProfile) {
-  const custom = readList(GUIDES_KEY, []);
-  const idx = custom.findIndex(
-    (g) => g.id === guideProfile.id || g.email === guideProfile.email
-  );
-  if (idx >= 0) custom[idx] = { ...custom[idx], ...guideProfile };
-  else custom.unshift(guideProfile);
-  localStorage.setItem(GUIDES_KEY, JSON.stringify(custom));
-
-  if (supabase) {
-    try {
-      await supabase.from('guides').upsert({
-        guide_id: guideProfile.id,
-        name: guideProfile.name,
-        email: guideProfile.email,
-        specialty: guideProfile.specialty,
-        languages: guideProfile.languages,
-        location: guideProfile.location,
-        price: guideProfile.price,
-        bio: guideProfile.bio,
-      });
-    } catch {}
-  }
-  window.dispatchEvent(new Event('ts-storage-sync'));
-  return guideProfile;
-}
-
-export function getAllBookings() {
-  return readList(BOOKINGS_KEY, []);
-}
-
-export async function createBooking(booking) {
-  const newBooking = {
-    id: `BK-${Date.now().toString().slice(-6)}`,
+  return `TS-WGL-${num}`; }  export function getAllGuides() { const custom = readList(GUIDES_KEY, []); const map = new Map(); [...DEFAULT_GUIDES, ...custom].forEach((g) => map.set(g.id, g)); return Array.from(map.values()); }  export async function registerOrUpdateGuide(guideProfile) { const custom = readList(GUIDES_KEY, []); const idx = custom.findIndex( (g) => g.id === guideProfile.id || g.email === guideProfile.email ); if (idx >= 0) custom[idx] = { ...custom[idx], ...guideProfile }; else custom.unshift(guideProfile); localStorage.setItem(GUIDES_KEY, JSON.stringify(custom));  if (supabase) { try { await supabase.from('guides').upsert({ guide_id: guideProfile.id, name: guideProfile.name, email: guideProfile.email, specialty: guideProfile.specialty, languages: guideProfile.languages, location: guideProfile.location, price: guideProfile.price, bio: guideProfile.bio, }); } catch {} } window.dispatchEvent(new Event('ts-storage-sync')); return guideProfile; }  export function getAllBookings() { return readList(BOOKINGS_KEY, []); }  export async function createBooking(booking) { const newBooking = { id: `BK-${Date.now().toString().slice(-6)}`,
     status: 'Pending',
     unreadByGuide: true,
     createdAt: new Date().toISOString(),

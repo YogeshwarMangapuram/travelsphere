@@ -20,7 +20,7 @@ import {
 export default function Login({ onLogin }) {
   const navigate = useNavigate();
   const [role, setRole] = useState('traveler'); // 'traveler' | 'guide'
-  const [mode, setMode] = useState('register'); // 'register' | 'signin'
+  const [mode, setMode] = useState('signin'); // 'signin' | 'register'
 
   // Shared fields
   const [name, setName] = useState('');
@@ -35,6 +35,8 @@ export default function Login({ onLogin }) {
   const [bio, setBio] = useState(
     'Verified Warangal local guide offering personalized heritage walks, temple history, and food trails.'
   );
+
+  const allGuides = getAllGuides();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -54,7 +56,7 @@ export default function Login({ onLogin }) {
 
     // Guide Sign-In by existing Guide ID
     if (mode === 'signin') {
-      const existing = getAllGuides().find(
+      const existing = allGuides.find(
         (g) => g.id.toLowerCase() === guideIdInput.trim().toLowerCase()
       );
       if (existing) {
@@ -94,45 +96,54 @@ export default function Login({ onLogin }) {
   };
 
   return (
-    <div className="min-h-[calc(100vh-4.5rem)] bg-[#F6F4EE] flex items-center justify-center px-4 py-10 pb-28">
-      <div className="max-w-4xl w-full grid grid-cols-1 lg:grid-cols-5 bg-white rounded-[2rem] overflow-hidden border border-[#123D35]/10 shadow-xl">
-        {/* Left Brand Panel */}
-        <div className="lg:col-span-2 bg-[#123D35] text-[#F6F4EE] p-7 sm:p-9 flex flex-col justify-between space-y-6">
-          <div className="space-y-4">
-            <div className="w-12 h-12 rounded-2xl bg-[#DDAA62] text-[#123D35] flex items-center justify-center">
+    <div className="min-h-[calc(100vh-4.5rem)] bg-[#F6F4EE] flex items-center justify-center px-4 py-8 pb-28">
+      <div className="max-w-5xl w-full grid grid-cols-1 lg:grid-cols-5 bg-white rounded-[2rem] overflow-hidden border border-[#123D35]/10 shadow-xl">
+        {/* Left Brand & Instant Guide ID Login Panel */}
+        <div className="lg:col-span-2 bg-[#123D35] text-[#F6F4EE] p-6 sm:p-8 flex flex-col justify-between space-y-5">
+          <div className="space-y-3">
+            <div className="w-11 h-11 rounded-2xl bg-[#DDAA62] text-[#123D35] flex items-center justify-center">
               <Compass className="w-6 h-6" />
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-white leading-tight">
+            <h1 className="text-2xl font-extrabold text-white leading-tight">
               TravelSphere Portal
             </h1>
-            <p className="text-xs sm:text-sm text-white/75 leading-relaxed">
-              Sign in as a <strong>Traveler</strong> to plan Warangal itineraries & book guides, or register as a <strong>Verified Local Guide</strong> with your own Guide ID to receive instant booking alerts.
+            <p className="text-xs text-white/75 leading-relaxed">
+              Sign in as a <strong>Traveler</strong> or tap any verified <strong>Guide ID</strong> below to open that guide’s live booking inbox.
             </p>
           </div>
 
-          <div className="space-y-2.5 bg-white/10 p-4 rounded-2xl border border-white/10">
+          <div className="space-y-2 bg-white/10 p-3.5 rounded-2xl border border-white/10">
             <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#DDAA62] block">
-              Quick Demo Guide Logins
+              1-Tap Verified Guide Logins (10 Guides)
             </span>
-            {DEFAULT_GUIDES.slice(0, 2).map((g) => (
-              <button
-                key={g.id}
-                type="button"
-                onClick={() => {
-                  onLogin({ ...g, role: 'guide' });
-                  navigate('/profile');
-                }}
-                className="w-full text-left bg-black/25 hover:bg-black/40 px-3 py-2 rounded-xl text-xs flex items-center justify-between transition"
-              >
-                <span className="font-bold text-white">{g.name}</span>
-                <span className="font-mono text-[#DDAA62] font-bold">{g.id}</span>
-              </button>
-            ))}
+            <div className="max-h-64 overflow-y-auto space-y-1.5 pr-1">
+              {DEFAULT_GUIDES.map((g) => (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => {
+                    onLogin({ ...g, role: 'guide' });
+                    navigate('/profile');
+                  }}
+                  className="w-full text-left bg-black/25 hover:bg-black/45 px-3 py-2 rounded-xl text-xs flex items-center justify-between gap-2 transition"
+                >
+                  <div className="min-w-0">
+                    <span className="font-bold text-white block truncate">{g.name}</span>
+                    <span className="text-[10px] text-white/60 block truncate">
+                      {g.specialty} · ₹{g.price}/day
+                    </span>
+                  </div>
+                  <span className="font-mono text-[#DDAA62] font-extrabold shrink-0">
+                    {g.id}
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
         {/* Right Interactive Form */}
-        <form onSubmit={handleSubmit} className="lg:col-span-3 p-7 sm:p-9 space-y-5">
+        <form onSubmit={handleSubmit} className="lg:col-span-3 p-6 sm:p-9 space-y-5">
           {/* Role Switcher */}
           <div className="grid grid-cols-2 gap-2 bg-[#F6F4EE] p-1.5 rounded-2xl">
             <button
@@ -160,18 +171,7 @@ export default function Login({ onLogin }) {
           </div>
 
           {role === 'guide' && (
-            <div className="flex items-center gap-2 text-xs">
-              <button
-                type="button"
-                onClick={() => setMode('register')}
-                className={`px-3.5 py-1.5 rounded-full font-bold ${
-                  mode === 'register'
-                    ? 'bg-[#DDAA62] text-[#123D35]'
-                    : 'bg-[#F6F4EE] text-[#123D35]/70'
-                }`}
-              >
-                New Guide (Generate Guide ID)
-              </button>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
               <button
                 type="button"
                 onClick={() => setMode('signin')}
@@ -183,6 +183,17 @@ export default function Login({ onLogin }) {
               >
                 Sign In with Guide ID
               </button>
+              <button
+                type="button"
+                onClick={() => setMode('register')}
+                className={`px-3.5 py-1.5 rounded-full font-bold ${
+                  mode === 'register'
+                    ? 'bg-[#DDAA62] text-[#123D35]'
+                    : 'bg-[#F6F4EE] text-[#123D35]/70'
+                }`}
+              >
+                Register New Guide (Generate ID)
+              </button>
             </div>
           )}
 
@@ -190,21 +201,24 @@ export default function Login({ onLogin }) {
             <div className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-[#123D35] mb-1.5">
-                  Enter Your Verified Guide ID
+                  Select or Type Verified Guide ID
                 </label>
                 <div className="relative">
                   <BadgeCheck className="w-4 h-4 text-[#DDAA62] absolute left-3.5 top-3.5" />
-                  <input
-                    type="text"
-                    required
+                  <select
                     value={guideIdInput}
                     onChange={(e) => setGuideIdInput(e.target.value)}
-                    placeholder="e.g., TS-WGL-101"
-                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-[#123D35]/20 text-sm font-mono font-bold text-[#123D35] focus:outline-none focus:border-[#123D35]"
-                  />
+                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-[#123D35]/20 text-sm font-mono font-bold text-[#123D35] bg-white focus:outline-none focus:border-[#123D35]"
+                  >
+                    {allGuides.map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.id} — {g.name} ({g.specialty})
+                      </option>
+                    ))}
+                  </select>
                 </div>
-                <p className="text-[11px] text-[#123D35]/60 mt-1.5">
-                  Try <strong>TS-WGL-101</strong> (Ramesh Kumar) or any newly generated Guide ID to view incoming booking notifications.
+                <p className="text-[11px] text-[#123D35]/60 mt-2">
+                  Every guide ID (`TS-WGL-101` to `TS-WGL-110` plus newly registered guides) opens that guide’s dedicated notification inbox and Accept/Decline dashboard.
                 </p>
               </div>
             </div>
