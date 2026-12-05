@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Compass,
@@ -10,10 +11,33 @@ import {
   User,
   LogIn,
   LogOut,
+  Bell,
 } from 'lucide-react';
+import { getAllBookings } from '../lib/guideStore';
 
 export default function Navbar({ user, onLogout }) {
   const { pathname } = useLocation();
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    const computeUnread = () => {
+      if (user?.role !== 'guide') {
+        setUnreadCount(0);
+        return;
+      }
+      const count = getAllBookings().filter(
+        (b) => b.guideId === user.id && b.unreadByGuide
+      ).length;
+      setUnreadCount(count);
+    };
+    computeUnread();
+    window.addEventListener('ts-storage-sync', computeUnread);
+    window.addEventListener('storage', computeUnread);
+    return () => {
+      window.removeEventListener('ts-storage-sync', computeUnread);
+      window.removeEventListener('storage', computeUnread);
+    };
+  }, [user]);
 
   const navItems = [
     { path: '/', label: 'Explore', icon: Compass },
@@ -30,7 +54,6 @@ export default function Navbar({ user, onLogout }) {
     { path: '/', label: 'Home', icon: Compass },
     { path: '/map', label: 'Map', icon: Map },
     { path: '/scanner', label: 'Scan', icon: Camera },
-    { path: '/planner', label: 'Trips', icon: Calendar },
     { path: '/guides', label: 'Guides', icon: Users },
     { path: '/profile', label: 'Profile', icon: User },
   ];
@@ -74,15 +97,37 @@ export default function Navbar({ user, onLogout }) {
           </nav>
 
           <div className="flex items-center gap-2">
+            {user?.role === 'guide' && (
+              <Link
+                to="/profile"
+                title="Guide Booking Notifications"
+                className="relative p-2.5 rounded-full bg-white border border-[#123D35]/15 text-[#123D35] hover:border-[#DDAA62] transition"
+              >
+                <Bell className="w-4 h-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-red-600 text-white text-[10px] font-extrabold flex items-center justify-center">
+                    {unreadCount}
+                  </span>
+                )}
+              </Link>
+            )}
+
             {user ? (
               <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-full border border-[#123D35]/15 shadow-xs">
                 <Link to="/profile" className="flex items-center gap-2">
                   <span className="w-7 h-7 rounded-full bg-[#123D35] text-[#DDAA62] text-xs font-extrabold flex items-center justify-center">
                     {user.name.charAt(0).toUpperCase()}
                   </span>
-                  <span className="hidden sm:inline text-xs font-bold text-[#123D35] max-w-[120px] truncate">
-                    {user.name}
-                  </span>
+                  <div className="hidden sm:block text-left">
+                    <span className="text-xs font-bold text-[#123D35] max-w-[110px] truncate block leading-none">
+                      {user.name}
+                    </span>
+                    {user.role === 'guide' && (
+                      <span className="text-[10px] font-mono font-extrabold text-[#123D35]/65 block">
+                        {user.id}
+                      </span>
+                    )}
+                  </div>
                 </Link>
                 <button
                   type="button"
@@ -113,12 +158,15 @@ export default function Navbar({ user, onLogout }) {
             <Link
               key={path}
               to={path}
-              className={`flex flex-col items-center gap-1 px-2.5 py-1.5 rounded-xl text-[10px] font-semibold transition ${
+              className={`relative flex flex-col items-center gap-1 px-2.5 py-1.5 rounded-xl text-[10px] font-semibold transition ${
                 active ? 'bg-[#DDAA62] text-[#123D35]' : 'text-[#F6F4EE]/75'
               }`}
             >
               <Icon className="w-4 h-4" />
               {label}
+              {path === '/profile' && unreadCount > 0 && (
+                <span className="absolute top-1 right-1.5 w-2 h-2 rounded-full bg-red-500" />
+              )}
             </Link>
           );
         })}

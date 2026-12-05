@@ -1,147 +1,259 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { User, Globe, Heart, Calendar, ShieldCheck, LogIn, LogOut } from 'lucide-react';
+import {
+  BadgeCheck,
+  Bell,
+  CheckCircle2,
+  XCircle,
+  Calendar,
+  Users,
+  MapPin,
+  LogOut,
+  ShieldCheck,
+  User,
+} from 'lucide-react';
+import {
+  getAllBookings,
+  updateBookingStatus,
+  markGuideBookingsRead,
+} from '../lib/guideStore';
 
 export default function Profile({ user, onLogout, savedIds = [], tripIds = [] }) {
-  const [preferredLang, setPreferredLang] = useState('English');
-  const [guestName, setGuestName] = useState(user?.name || 'Warangal Explorer');
-  const [email, setEmail] = useState(user?.email || '');
-  const [statusMsg, setStatusMsg] = useState('');
+  const [bookings, setBookings] = useState(() => getAllBookings());
 
-  const handleAuthPreview = (e) => {
-    e.preventDefault();
-    if (!email.trim()) return;
-    setStatusMsg(`Sync preferences saved for ${email}.`);
-  };
+  useEffect(() => {
+    const sync = () => setBookings(getAllBookings());
+    window.addEventListener('ts-storage-sync', sync);
+    window.addEventListener('storage', sync);
+    if (user?.role === 'guide' && user?.id) {
+      markGuideBookingsRead(user.id);
+    }
+    return () => {
+      window.removeEventListener('ts-storage-sync', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, [user]);
+
+  if (!user) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-4">
+        <div className="bg-white rounded-3xl p-8 border border-[#123D35]/10 shadow-sm space-y-4">
+          <h1 className="text-2xl font-extrabold text-[#123D35]">Sign In to TravelSphere</h1>
+          <p className="text-sm text-[#123D35]/70">
+            Access your Traveler profile, saved itineraries, or sign in with your verified Local Guide ID to manage bookings.
+          </p>
+          <Link
+            to="/login"
+            className="inline-block bg-[#123D35] text-[#F6F4EE] text-xs font-extrabold px-6 py-3.5 rounded-xl"
+          >
+            Open Traveler & Guide Portal
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const isGuide = user.role === 'guide';
+  const guideBookings = isGuide
+    ? bookings.filter((b) => b.guideId === user.id)
+    : [];
+  const travelerBookings = !isGuide
+    ? bookings.filter(
+        (b) =>
+          b.travelerName?.toLowerCase() === user.name?.toLowerCase() ||
+          b.travelerEmail?.toLowerCase() === user.email?.toLowerCase()
+      )
+    : [];
 
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 pb-28 space-y-6">
-      <section className="bg-[#123D35] text-[#F6F4EE] rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 pb-28 space-y-6">
+      {/* Header Card */}
+      <div className="bg-[#123D35] text-[#F6F4EE] rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg">
         <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-[#DDAA62] text-[#123D35] flex items-center justify-center font-extrabold text-xl shrink-0">
-            {user?.name ? user.name.charAt(0).toUpperCase() : <User className="w-7 h-7" />}
+          <div className="w-16 h-16 rounded-2xl bg-[#DDAA62] text-[#123D35] text-2xl font-extrabold flex items-center justify-center shrink-0">
+            {user.name.charAt(0).toUpperCase()}
           </div>
           <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#DDAA62]">
-              {user ? user.role || 'Verified Traveler' : 'Guest Session'}
-            </span>
-            <h1 className="text-2xl font-extrabold text-white">{user?.name || guestName}</h1>
-            <p className="text-xs text-white/75">
-              {user?.email || 'Local Device Session · Warangal Kakatiya Edition'}
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-extrabold text-white">{user.name}</h1>
+              <span className="inline-flex items-center gap-1 bg-white/15 text-[#DDAA62] text-xs font-mono font-extrabold px-3 py-1 rounded-full">
+                {isGuide ? <BadgeCheck className="w-3.5 h-3.5" /> : <User className="w-3.5 h-3.5" />}
+                {isGuide ? `Guide ID: ${user.id}` : `Traveler · ${user.id || 'TS-TRV'}`}
+              </span>
+            </div>
+            <p className="text-xs text-white/75 mt-1">
+              {user.email} · {user.location || user.city || 'Warangal, Telangana'}
             </p>
           </div>
         </div>
 
-        <div className="flex gap-3">
-          <Link
-            to="/saved"
-            className="bg-white/10 hover:bg-white/15 px-4 py-2.5 rounded-2xl text-center"
-          >
-            <span className="block text-lg font-extrabold text-[#DDAA62]">{savedIds.length}</span>
-            <span className="text-[11px] text-white/80 flex items-center gap-1">
-              <Heart className="w-3 h-3" /> Saved
-            </span>
-          </Link>
-          <Link
-            to="/planner"
-            className="bg-white/10 hover:bg-white/15 px-4 py-2.5 rounded-2xl text-center"
-          >
-            <span className="block text-lg font-extrabold text-[#DDAA62]">{tripIds.length}</span>
-            <span className="text-[11px] text-white/80 flex items-center gap-1">
-              <Calendar className="w-3 h-3" /> Trip Stops
-            </span>
-          </Link>
-        </div>
-      </section>
+        <button
+          type="button"
+          onClick={onLogout}
+          className="bg-white/10 hover:bg-red-500/80 text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-2 self-start sm:self-center transition"
+        >
+          <LogOut className="w-4 h-4" /> Sign Out
+        </button>
+      </div>
 
-      <section className="bg-white rounded-3xl border border-[#123D35]/10 p-6 space-y-4">
-        <h2 className="text-lg font-extrabold text-[#123D35] flex items-center gap-2">
-          <Globe className="w-5 h-5 text-[#DDAA62]" /> App Preferences
-        </h2>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-bold uppercase text-[#123D35]/60 mb-1.5">
-              Display Name
-            </label>
-            <input
-              type="text"
-              value={guestName}
-              onChange={(e) => setGuestName(e.target.value)}
-              className="w-full bg-[#F6F4EE] text-[#123D35] text-sm font-medium px-4 py-2.5 rounded-xl border border-[#123D35]/10 focus:outline-none"
-            />
+      {/* GUIDE DASHBOARD: Live Booking Notifications & Accept/Decline */}
+      {isGuide ? (
+        <div className="bg-white rounded-3xl p-6 border border-[#123D35]/10 shadow-xs space-y-5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="w-10 h-10 rounded-xl bg-[#123D35] text-[#DDAA62] flex items-center justify-center">
+                <Bell className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-lg font-extrabold text-[#123D35]">
+                  Guide Booking Notifications ({guideBookings.length})
+                </h2>
+                <p className="text-xs text-[#123D35]/65">
+                  Travelers booking Guide ID <strong>{user.id}</strong> appear here in real time
+                </p>
+              </div>
+            </div>
+            <span className="inline-flex items-center gap-1 text-xs font-bold text-[#123D35] bg-[#F6F4EE] px-3 py-1.5 rounded-full">
+              <ShieldCheck className="w-4 h-4 text-[#DDAA62]" /> ₹{user.price}/day
+            </span>
           </div>
 
-          <div>
-            <label className="block text-xs font-bold uppercase text-[#123D35]/60 mb-1.5">
-              Default AI Guide Language
-            </label>
-            <select
-              value={preferredLang}
-              onChange={(e) => setPreferredLang(e.target.value)}
-              className="w-full bg-[#F6F4EE] text-[#123D35] text-sm font-medium px-4 py-2.5 rounded-xl border border-[#123D35]/10 focus:outline-none"
-            >
-              <option value="English">English</option>
-              <option value="Telugu">తెలుగు (Telugu)</option>
-            </select>
-          </div>
-        </div>
-      </section>
-
-      <section className="bg-white rounded-3xl border border-[#123D35]/10 p-6 space-y-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <ShieldCheck className="w-6 h-6 text-[#123D35] shrink-0 mt-0.5" />
-            <div>
-              <h2 className="text-lg font-extrabold text-[#123D35]">Account & Cloud Sync</h2>
-              <p className="text-xs sm:text-sm text-[#123D35]/70">
-                {user
-                  ? `Signed in as ${user.email}. Your saved places and itineraries are active.`
-                  : 'Sign in or create an account to manage your traveler profile.'}
+          {guideBookings.length === 0 ? (
+            <div className="bg-[#F6F4EE] rounded-2xl p-8 text-center space-y-2">
+              <p className="text-sm font-extrabold text-[#123D35]">No booking requests yet</p>
+              <p className="text-xs text-[#123D35]/65">
+                When a traveler books you on the Guides page using your Guide ID ({user.id}), you will be notified here to Accept or Decline.
               </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {guideBookings.map((bk) => (
+                <div
+                  key={bk.id}
+                  className="bg-[#F6F4EE] rounded-2xl p-4 sm:p-5 border border-[#123D35]/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-mono font-extrabold text-[#123D35]">
+                        #{bk.id}
+                      </span>
+                      <span
+                        className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-full ${
+                          bk.status === 'Accepted'
+                            ? 'bg-emerald-700 text-white'
+                            : bk.status === 'Declined'
+                            ? 'bg-red-600 text-white'
+                            : 'bg-[#DDAA62] text-[#123D35]'
+                        }`}
+                      >
+                        {bk.status}
+                      </span>
+                    </div>
+                    <h3 className="text-base font-extrabold text-[#123D35]">
+                      Traveler: {bk.travelerName}
+                    </h3>
+                    <p className="text-xs text-[#123D35]/75 flex flex-wrap items-center gap-3">
+                      <span className="flex items-center gap-1">
+                        <Calendar className="w-3.5 h-3.5 text-[#123D35]" /> {bk.date}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Users className="w-3.5 h-3.5 text-[#123D35]" /> {bk.guests} Guests
+                      </span>
+                      <span className="font-bold">Fee: ₹{bk.totalFee}</span>
+                    </p>
+                    {bk.notes && (
+                      <p className="text-xs text-[#123D35]/70 flex items-center gap-1 pt-1">
+                        <MapPin className="w-3.5 h-3.5 text-[#DDAA62] shrink-0" /> {bk.notes}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => updateBookingStatus(bk.id, 'Accepted')}
+                      className="bg-[#123D35] hover:bg-[#0B2621] text-white text-xs font-extrabold px-4 py-2.5 rounded-xl flex items-center gap-1.5"
+                    >
+                      <CheckCircle2 className="w-4 h-4 text-[#DDAA62]" /> Accept
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateBookingStatus(bk.id, 'Declined')}
+                      className="bg-white hover:bg-red-50 text-red-700 border border-red-200 text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5"
+                    >
+                      <XCircle className="w-4 h-4" /> Decline
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        /* TRAVELER DASHBOARD: Stats + My Guide Bookings */
+        <div className="space-y-6">
+          <div className="grid grid-cols-3 gap-3">
+            <div className="bg-white p-5 rounded-3xl border border-[#123D35]/10 text-center">
+              <span className="text-2xl font-extrabold text-[#123D35]">{savedIds.length}</span>
+              <span className="text-xs text-[#123D35]/65 block mt-1">Saved Places</span>
+            </div>
+            <div className="bg-white p-5 rounded-3xl border border-[#123D35]/10 text-center">
+              <span className="text-2xl font-extrabold text-[#123D35]">{tripIds.length}</span>
+              <span className="text-xs text-[#123D35]/65 block mt-1">Trip Stops</span>
+            </div>
+            <div className="bg-white p-5 rounded-3xl border border-[#123D35]/10 text-center">
+              <span className="text-2xl font-extrabold text-[#123D35]">{travelerBookings.length}</span>
+              <span className="text-xs text-[#123D35]/65 block mt-1">Guide Bookings</span>
             </div>
           </div>
 
-          {user ? (
-            <button
-              type="button"
-              onClick={onLogout}
-              className="bg-red-50 text-red-600 text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-1.5 hover:bg-red-100 transition shrink-0"
-            >
-              <LogOut className="w-4 h-4" /> Sign Out
-            </button>
-          ) : (
-            <Link
-              to="/login"
-              className="bg-[#123D35] text-[#F6F4EE] text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-1.5 hover:bg-[#0B2621] transition shrink-0"
-            >
-              <LogIn className="w-4 h-4 text-[#DDAA62]" /> Sign In
-            </Link>
-          )}
+          <div className="bg-white rounded-3xl p-6 border border-[#123D35]/10 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-extrabold text-[#123D35]">My Guide Bookings</h2>
+              <Link
+                to="/guides"
+                className="text-xs font-extrabold text-[#123D35] underline"
+              >
+                + Book a Guide
+              </Link>
+            </div>
+            {travelerBookings.length === 0 ? (
+              <p className="text-xs text-[#123D35]/65">
+                No guide bookings yet. Visit the Guides page to book a verified local expert.
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {travelerBookings.map((bk) => (
+                  <div
+                    key={bk.id}
+                    className="bg-[#F6F4EE] p-4 rounded-2xl flex items-center justify-between gap-3"
+                  >
+                    <div>
+                      <h3 className="text-sm font-extrabold text-[#123D35]">
+                        {bk.guideName} ({bk.guideId})
+                      </h3>
+                      <p className="text-xs text-[#123D35]/70">
+                        Date: {bk.date} · {bk.guests} Guests · ₹{bk.totalFee}
+                      </p>
+                    </div>
+                    <span
+                      className={`text-xs font-extrabold px-3 py-1 rounded-full ${
+                        bk.status === 'Accepted'
+                          ? 'bg-emerald-700 text-white'
+                          : bk.status === 'Declined'
+                          ? 'bg-red-600 text-white'
+                          : 'bg-[#DDAA62] text-[#123D35]'
+                      }`}
+                    >
+                      {bk.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
-
-        <form onSubmit={handleAuthPreview} className="flex flex-col sm:flex-row gap-2.5">
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
-            className="flex-1 bg-[#F6F4EE] text-[#123D35] text-sm px-4 py-3 rounded-xl border border-[#123D35]/10 focus:outline-none"
-          />
-          <button
-            type="submit"
-            className="bg-[#DDAA62] text-[#123D35] text-sm font-bold px-5 py-3 rounded-xl hover:opacity-90 transition"
-          >
-            Save Email
-          </button>
-        </form>
-
-        {statusMsg && (
-          <p className="text-xs font-medium text-[#123D35] bg-[#DDAA62]/20 px-4 py-2.5 rounded-xl">
-            {statusMsg}
-          </p>
-        )}
-      </section>
+      )}
     </div>
   );
 }

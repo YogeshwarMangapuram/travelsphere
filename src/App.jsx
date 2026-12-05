@@ -142,7 +142,7 @@ export default function App() {
               }
             />
             <Route path="/scanner" element={<Scanner />} />
-            <Route path="/guides" element={<Guides />} />
+            <Route path="/guides" element={<Guides user={user} />} />
             <Route
               path="/destination/:id"
               element={
