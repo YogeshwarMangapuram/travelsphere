@@ -11,6 +11,10 @@ import {
   LogOut,
   ShieldCheck,
   User,
+  PhoneCall,
+  Share2,
+  QrCode,
+  AlertTriangle,
 } from 'lucide-react';
 import {
   getAllBookings,
@@ -22,6 +26,13 @@ import {
 
 export default function Profile({ user, onLogout, savedIds = [], tripIds = [] }) {
   const [bookings, setBookings] = useState(() => getAllBookings());
+  const [emergencyContact, setEmergencyContact] = useState(
+    () => localStorage.getItem('ts_emergency_contact') || '+91 98480 12345'
+  );
+  const [bloodGroup, setBloodGroup] = useState(
+    () => localStorage.getItem('ts_blood_group') || 'O+'
+  );
+  const [sosStatus, setSosStatus] = useState('');
 
   useEffect(() => {
     const sync = () => setBookings(getAllBookings());
@@ -39,13 +50,49 @@ export default function Profile({ user, onLogout, savedIds = [], tripIds = [] })
     };
   }, [user]);
 
+  const handleSaveSafetyInfo = (nextContact, nextBlood) => {
+    setEmergencyContact(nextContact);
+    setBloodGroup(nextBlood);
+    localStorage.setItem('ts_emergency_contact', nextContact);
+    localStorage.setItem('ts_blood_group', nextBlood);
+  };
+
+  const handleShareLiveSOS = () => {
+    const passId = user?.id || 'TS-WGL-PASS';
+    const holder = user?.name || 'TravelSphere Visitor';
+    const sendWhatsApp = (coordsText) => {
+      const msg = encodeURIComponent(
+        `🚨 TravelSphere Emergency SOS\nTraveler: ${holder} (${passId})\nBlood Group: ${bloodGroup}\nLocation: ${coordsText}\nSent from TravelSphere Warangal Safety Pass`
+      );
+      window.open(`https://wa.me/?text=${msg}`, '_blank', 'noopener,noreferrer');
+    };
+
+    if ('geolocation' in navigator) {
+      setSosStatus('Fetching live GPS coordinates...');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setSosStatus('');
+          const { latitude, longitude } = pos.coords;
+          sendWhatsApp(`https://maps.google.com/?q=${latitude},${longitude}`);
+        },
+        () => {
+          setSosStatus('');
+          sendWhatsApp('Warangal / Hanamkonda Circuit (GPS signal restricted)');
+        },
+        { timeout: 5000 }
+      );
+    } else {
+      sendWhatsApp('Warangal / Hanamkonda Circuit');
+    }
+  };
+
   if (!user) {
     return (
       <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-4">
         <div className="bg-white rounded-3xl p-8 border border-[#123D35]/10 shadow-sm space-y-4">
           <h1 className="text-2xl font-extrabold text-[#123D35]">Sign In to TravelSphere</h1>
           <p className="text-sm text-[#123D35]/70">
-            Access your Traveler profile, saved itineraries, or sign in with your verified Local Guide ID to manage bookings.
+            Access your Traveler profile, Digital Tourist Pass, or sign in with your verified Local Guide ID.
           </p>
           <Link
             to="/login"
@@ -83,7 +130,7 @@ export default function Profile({ user, onLogout, savedIds = [], tripIds = [] })
               <h1 className="text-2xl font-extrabold text-white">{user.name}</h1>
               <span className="inline-flex items-center gap-1 bg-white/15 text-[#DDAA62] text-xs font-mono font-extrabold px-3 py-1 rounded-full">
                 {isGuide ? <BadgeCheck className="w-3.5 h-3.5" /> : <User className="w-3.5 h-3.5" />}
-                {isGuide ? `Guide ID: ${user.id}` : `Traveler · ${user.id || 'TS-TRV'}`}
+                {isGuide ? `Guide ID: ${user.id}` : `Pass ID: ${user.id || 'TS-TRV'}`}
               </span>
             </div>
             <p className="text-xs text-white/75 mt-1">
@@ -95,13 +142,13 @@ export default function Profile({ user, onLogout, savedIds = [], tripIds = [] })
         <button
           type="button"
           onClick={onLogout}
-          className="bg-white/10 hover:bg-red-500/80 text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-2 self-start sm:self-center transition"
+          className="bg-white/10 hover:bg-red-500/80 text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-2 self-start sm:self-center transition cursor-pointer"
         >
           <LogOut className="w-4 h-4" /> Sign Out
         </button>
       </div>
 
-      {/* GUIDE DASHBOARD: Live Booking Notifications & Accept/Decline */}
+      {/* GUIDE DASHBOARD OR TRAVELER DASHBOARD */}
       {isGuide ? (
         <div className="bg-white rounded-3xl p-6 border border-[#123D35]/10 shadow-xs space-y-5">
           <div className="flex items-center justify-between">
@@ -177,14 +224,14 @@ export default function Profile({ user, onLogout, savedIds = [], tripIds = [] })
                     <button
                       type="button"
                       onClick={() => updateBookingStatus(bk.id, 'Accepted')}
-                      className="bg-[#123D35] hover:bg-[#0B2621] text-white text-xs font-extrabold px-4 py-2.5 rounded-xl flex items-center gap-1.5"
+                      className="bg-[#123D35] hover:bg-[#0B2621] text-white text-xs font-extrabold px-4 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer"
                     >
                       <CheckCircle2 className="w-4 h-4 text-[#DDAA62]" /> Accept
                     </button>
                     <button
                       type="button"
                       onClick={() => updateBookingStatus(bk.id, 'Declined')}
-                      className="bg-white hover:bg-red-50 text-red-700 border border-red-200 text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5"
+                      className="bg-white hover:bg-red-50 text-red-700 border border-red-200 text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer"
                     >
                       <XCircle className="w-4 h-4" /> Decline
                     </button>
@@ -195,7 +242,6 @@ export default function Profile({ user, onLogout, savedIds = [], tripIds = [] })
           )}
         </div>
       ) : (
-        /* TRAVELER DASHBOARD: Stats + My Guide Bookings */
         <div className="space-y-6">
           <div className="grid grid-cols-3 gap-3">
             <div className="bg-white p-5 rounded-3xl border border-[#123D35]/10 text-center">
@@ -259,6 +305,125 @@ export default function Profile({ user, onLogout, savedIds = [], tripIds = [] })
           </div>
         </div>
       )}
+
+      {/* FEATURE #1: Offline Digital Tourist Pass & Emergency SOS */}
+      <section className="bg-white rounded-3xl p-6 sm:p-8 border border-[#123D35]/10 shadow-xs space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-red-50 text-red-700 flex items-center justify-center border border-red-200">
+              <AlertTriangle className="w-5 h-5" />
+            </div>
+            <div>
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-red-700">
+                Offline Ready · Greater Warangal & Mulugu Safety
+              </span>
+              <h2 className="text-lg sm:text-xl font-extrabold text-[#123D35]">
+                Digital Tourist Pass & Emergency SOS
+              </h2>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleShareLiveSOS}
+            className="bg-red-600 hover:bg-red-700 text-white text-xs font-extrabold px-4 py-3 rounded-xl flex items-center gap-2 shadow-sm transition cursor-pointer"
+          >
+            <Share2 className="w-4 h-4" />
+            <span>{sosStatus || 'Share Live GPS SOS on WhatsApp'}</span>
+          </button>
+        </div>
+
+        {/* Digital Tourist ID Card */}
+        <div className="bg-gradient-to-br from-[#123D35] to-[#0B2621] text-[#F6F4EE] rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
+          <div className="space-y-2.5 flex-1">
+            <div className="flex items-center gap-2">
+              <span className="bg-[#DDAA62] text-[#123D35] text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full">
+                Verified TravelSphere Pass
+              </span>
+              <span className="text-xs font-mono text-white/80">{user.id || 'TS-WGL-PASS'}</span>
+            </div>
+            <h3 className="text-xl font-extrabold text-white">{user.name}</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <div>
+                <label className="text-[10px] uppercase tracking-wider text-white/60 block mb-1">
+                  Emergency Family Contact (Saved Offline)
+                </label>
+                <input
+                  type="text"
+                  value={emergencyContact}
+                  onChange={(e) => handleSaveSafetyInfo(e.target.value, bloodGroup)}
+                  className="w-full bg-white/10 border border-white/15 rounded-xl px-3 py-1.5 text-xs font-bold text-white focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] uppercase tracking-wider text-white/60 block mb-1">
+                  Blood Group
+                </label>
+                <select
+                  value={bloodGroup}
+                  onChange={(e) => handleSaveSafetyInfo(emergencyContact, e.target.value)}
+                  className="w-full bg-white/10 border border-white/15 rounded-xl px-3 py-1.5 text-xs font-bold text-white focus:outline-none"
+                >
+                  {['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'].map((bg) => (
+                    <option key={bg} value={bg} className="text-[#123D35]">
+                      {bg}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white text-[#123D35] p-3.5 rounded-2xl flex flex-col items-center justify-center shrink-0 self-center">
+            <QrCode className="w-16 h-16 text-[#123D35]" />
+            <span className="text-[10px] font-mono font-extrabold mt-1">
+              {user.id || 'TS-WGL'}
+            </span>
+          </div>
+        </div>
+
+        {/* One-Tap Emergency Helplines */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <a
+            href="tel:100"
+            className="bg-[#F6F4EE] hover:bg-[#DDAA62]/25 p-3.5 rounded-2xl flex items-center justify-between border border-[#123D35]/10 transition"
+          >
+            <div>
+              <span className="text-xs font-extrabold text-[#123D35] block">Warangal Police</span>
+              <span className="text-[11px] text-[#123D35]/65">24×7 Control Room</span>
+            </div>
+            <span className="inline-flex items-center gap-1 bg-[#123D35] text-white text-xs font-extrabold px-3 py-1.5 rounded-xl">
+              <PhoneCall className="w-3.5 h-3.5 text-[#DDAA62]" /> 100
+            </span>
+          </a>
+
+          <a
+            href="tel:108"
+            className="bg-[#F6F4EE] hover:bg-[#DDAA62]/25 p-3.5 rounded-2xl flex items-center justify-between border border-[#123D35]/10 transition"
+          >
+            <div>
+              <span className="text-xs font-extrabold text-[#123D35] block">Emergency Ambulance</span>
+              <span className="text-[11px] text-[#123D35]/65">MGM & Hanamkonda</span>
+            </div>
+            <span className="inline-flex items-center gap-1 bg-[#123D35] text-white text-xs font-extrabold px-3 py-1.5 rounded-xl">
+              <PhoneCall className="w-3.5 h-3.5 text-[#DDAA62]" /> 108
+            </span>
+          </a>
+
+          <a
+            href="tel:180042546464"
+            className="bg-[#F6F4EE] hover:bg-[#DDAA62]/25 p-3.5 rounded-2xl flex items-center justify-between border border-[#123D35]/10 transition"
+          >
+            <div>
+              <span className="text-xs font-extrabold text-[#123D35] block">Telangana Tourism</span>
+              <span className="text-[11px] text-[#123D35]/65">Tourist Helpline</span>
+            </div>
+            <span className="inline-flex items-center gap-1 bg-[#123D35] text-white text-xs font-extrabold px-3 py-1.5 rounded-xl">
+              <PhoneCall className="w-3.5 h-3.5 text-[#DDAA62]" /> Call
+            </span>
+          </a>
+        </div>
+      </section>
     </div>
   );
 }
