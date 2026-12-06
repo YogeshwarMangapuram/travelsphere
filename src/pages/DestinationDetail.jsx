@@ -50,19 +50,62 @@ export default function DestinationDetail({ savedIds = [], onToggleSave, onAddTo
   };
 
 
-  const speakHistory = (targetLang) => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      alert("Audio narration is not supported in this browser.");
-      return;
-    }
-
-    if (isSpeaking && targetLang === voiceLang) {
+  const stopAllAudio = () => {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
-      setIsSpeaking(false);
-      return;
     }
+    if (typeof window !== "undefined" && window.__tsAudio) {
+      window.__tsAudio.pause();
+      window.__tsAudio.currentTime = 0;
+      window.__tsAudio = null;
+    }
+    setIsSpeaking(false);
+  };
 
-    window.speechSynthesis.cancel();
+  const playTeluguCloudChunks = (fullText) => {
+    const chunks = fullText
+      .split(/[।.?!\n]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    let idx = 0;
+    const playNext = () => {
+      if (idx >= chunks.length) {
+        setIsSpeaking(false);
+        window.__tsAudio = null;
+        return;
+      }
+      const chunk = chunks[idx++];
+      const url = `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=te&q=${encodeURIComponent(chunk)}`;
+      const audio = new Audio(url);
+      window.__tsAudio = audio;
+      audio.onended = playNext;
+      audio.onerror = () => {
+        // Offline fallback: speak Romanized Telugu summary using Indian voice so it never fails silently
+        if ("speechSynthesis" in window) {
+          const fallbackText = `${place.name}. Idi ${place.locality} lo unna mukhyamaina Kakatiya charitraka pradesham. Sandarshana samayalu: ${place.timings}. Pravesha rusumu: ${place.entryFee}.`;
+          const utt = new SpeechSynthesisUtterance(fallbackText);
+          utt.lang = "en-IN";
+          utt.rate = 0.92;
+          utt.onend = () => setIsSpeaking(false);
+          utt.onerror = () => setIsSpeaking(false);
+          window.speechSynthesis.speak(utt);
+        } else {
+          setIsSpeaking(false);
+        }
+      };
+      audio.play().catch(() => audio.onerror());
+    };
+
+    setIsSpeaking(true);
+    playNext();
+  };
+
+  const speakHistory = (targetLang) => {
+    const wasSameActive = isSpeaking && targetLang === voiceLang;
+    stopAllAudio();
+    if (wasSameActive) return;
+
     setVoiceLang(targetLang);
 
     const text =
@@ -71,49 +114,50 @@ export default function DestinationDetail({ savedIds = [], onToggleSave, onAddTo
           `${place.teluguName || place.name}. ఇది ${place.locality || "వరంగల్"} ప్రాంతంలో ఉన్న ప్రముఖ పర్యాటక ప్రదేశం. దీని చారిత్రక నేపథ్యం: ${place.era || "కాకతీయ కాలం"}. దర్శన సమయాలు: ${place.timings || "ఉదయం 6 నుండి సాయంత్రం 6 వరకు"}. ప్రవేశ రుసుము: ${place.entryFee || "ఉచితం"}.`
         : `${place.name}. Located in ${place.locality}. ${place.history || place.summary} Visiting timings: ${place.timings}. Entry fee: ${place.entryFee}.`;
 
-    const startSpeech = () => {
-      const utterance = new SpeechSynthesisUtterance(text);
-      const voices = window.speechSynthesis.getVoices();
+    const run = () => {
+      const voices = typeof window !== "undefined" && "speechSynthesis" in window
+        ? window.speechSynthesis.getVoices()
+        : [];
 
       if (targetLang === "te") {
-        const teVoice = voices.find((v) => v.lang.toLowerCase().includes("te"));
+        const teVoice = voices.find((v) => v.lang.toLowerCase().startsWith("te"));
         if (teVoice) {
+          const utterance = new SpeechSynthesisUtterance(text);
           utterance.voice = teVoice;
           utterance.lang = teVoice.lang;
+          utterance.rate = 0.92;
+          utterance.onend = () => setIsSpeaking(false);
+          utterance.onerror = () => playTeluguCloudChunks(text);
+          setIsSpeaking(true);
+          window.speechSynthesis.speak(utterance);
         } else {
-          // Fallback to Indian English voice if macOS Telugu voice pack is not downloaded yet
-          const fallbackVoice =
-            voices.find((v) => v.lang.toLowerCase().includes("en-in")) ||
-            voices.find((v) => v.lang.toLowerCase().startsWith("en"));
-          if (fallbackVoice) utterance.voice = fallbackVoice;
-          utterance.lang = "te-IN";
+          playTeluguCloudChunks(text);
         }
-        utterance.rate = 0.92;
-      } else {
-        const enVoice =
-          voices.find((v) => v.lang.toLowerCase().includes("en-in")) ||
-          voices.find((v) => v.lang.toLowerCase().startsWith("en"));
-        if (enVoice) utterance.voice = enVoice;
-        utterance.lang = "en-IN";
-        utterance.rate = 0.96;
+        return;
       }
 
-      utterance.onstart = () => setIsSpeaking(true);
+      if (!("speechSynthesis" in window)) return;
+      const utterance = new SpeechSynthesisUtterance(text);
+      const enVoice =
+        voices.find((v) => v.lang.toLowerCase().includes("en-in")) ||
+        voices.find((v) => v.lang.toLowerCase().startsWith("en"));
+      if (enVoice) utterance.voice = enVoice;
+      utterance.lang = "en-IN";
+      utterance.rate = 0.96;
       utterance.onend = () => setIsSpeaking(false);
       utterance.onerror = () => setIsSpeaking(false);
-
       setIsSpeaking(true);
       window.speechSynthesis.speak(utterance);
     };
 
-    if (window.speechSynthesis.getVoices().length === 0) {
+    if (typeof window !== "undefined" && "speechSynthesis" in window && window.speechSynthesis.getVoices().length === 0) {
       window.speechSynthesis.onvoiceschanged = () => {
         window.speechSynthesis.onvoiceschanged = null;
-        startSpeech();
+        run();
       };
-      setTimeout(startSpeech, 150);
+      setTimeout(run, 120);
     } else {
-      startSpeech();
+      run();
     }
   };
 
