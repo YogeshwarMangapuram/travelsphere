@@ -49,6 +49,74 @@ export default function DestinationDetail({ savedIds = [], onToggleSave, onAddTo
     window.speechSynthesis.speak(utter);
   };
 
+
+  const speakHistory = (targetLang) => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      alert("Audio narration is not supported in this browser.");
+      return;
+    }
+
+    if (isSpeaking && targetLang === voiceLang) {
+      window.speechSynthesis.cancel();
+      setIsSpeaking(false);
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    setVoiceLang(targetLang);
+
+    const text =
+      targetLang === "te"
+        ? place.teluguHistory ||
+          `${place.teluguName || place.name}. ఇది ${place.locality || "వరంగల్"} ప్రాంతంలో ఉన్న ప్రముఖ పర్యాటక ప్రదేశం. దీని చారిత్రక నేపథ్యం: ${place.era || "కాకతీయ కాలం"}. దర్శన సమయాలు: ${place.timings || "ఉదయం 6 నుండి సాయంత్రం 6 వరకు"}. ప్రవేశ రుసుము: ${place.entryFee || "ఉచితం"}.`
+        : `${place.name}. Located in ${place.locality}. ${place.history || place.summary} Visiting timings: ${place.timings}. Entry fee: ${place.entryFee}.`;
+
+    const startSpeech = () => {
+      const utterance = new SpeechSynthesisUtterance(text);
+      const voices = window.speechSynthesis.getVoices();
+
+      if (targetLang === "te") {
+        const teVoice = voices.find((v) => v.lang.toLowerCase().includes("te"));
+        if (teVoice) {
+          utterance.voice = teVoice;
+          utterance.lang = teVoice.lang;
+        } else {
+          // Fallback to Indian English voice if macOS Telugu voice pack is not downloaded yet
+          const fallbackVoice =
+            voices.find((v) => v.lang.toLowerCase().includes("en-in")) ||
+            voices.find((v) => v.lang.toLowerCase().startsWith("en"));
+          if (fallbackVoice) utterance.voice = fallbackVoice;
+          utterance.lang = "te-IN";
+        }
+        utterance.rate = 0.92;
+      } else {
+        const enVoice =
+          voices.find((v) => v.lang.toLowerCase().includes("en-in")) ||
+          voices.find((v) => v.lang.toLowerCase().startsWith("en"));
+        if (enVoice) utterance.voice = enVoice;
+        utterance.lang = "en-IN";
+        utterance.rate = 0.96;
+      }
+
+      utterance.onstart = () => setIsSpeaking(true);
+      utterance.onend = () => setIsSpeaking(false);
+      utterance.onerror = () => setIsSpeaking(false);
+
+      setIsSpeaking(true);
+      window.speechSynthesis.speak(utterance);
+    };
+
+    if (window.speechSynthesis.getVoices().length === 0) {
+      window.speechSynthesis.onvoiceschanged = () => {
+        window.speechSynthesis.onvoiceschanged = null;
+        startSpeech();
+      };
+      setTimeout(startSpeech, 150);
+    } else {
+      startSpeech();
+    }
+  };
+
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 pb-28 space-y-6">
       <div className="flex items-center justify-between gap-3">
@@ -62,7 +130,7 @@ export default function DestinationDetail({ savedIds = [], onToggleSave, onAddTo
         <div className="inline-flex items-center bg-[#123D35] text-[#F6F4EE] rounded-full p-1 shadow-xs border border-[#123D35]/15">
           <button
             type="button"
-            onClick={() => handleToggleVoice(voiceLang)}
+            onClick={() => speakHistory(voiceLang)}
             className="flex items-center gap-2 px-3.5 py-1.5 text-xs font-extrabold rounded-full hover:bg-white/10 transition cursor-pointer"
           >
             <Volume2 className="w-4 h-4 text-[#DDAA62]" />
@@ -77,7 +145,7 @@ export default function DestinationDetail({ savedIds = [], onToggleSave, onAddTo
           <div className="flex items-center bg-black/25 rounded-full p-0.5 ml-1">
             <button
               type="button"
-              onClick={() => handleToggleVoice("en")}
+              onClick={() => speakHistory("en")}
               className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold transition cursor-pointer ${
                 voiceLang === "en"
                   ? "bg-[#DDAA62] text-[#123D35]"
@@ -88,7 +156,7 @@ export default function DestinationDetail({ savedIds = [], onToggleSave, onAddTo
             </button>
             <button
               type="button"
-              onClick={() => handleToggleVoice("te")}
+              onClick={() => speakHistory("te")}
               className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold transition cursor-pointer ${
                 voiceLang === "te"
                   ? "bg-[#DDAA62] text-[#123D35]"
