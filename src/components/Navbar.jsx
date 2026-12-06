@@ -66,11 +66,11 @@ export default function Navbar({ user, onLogout }) {
       <header className="sticky top-0 z-40 bg-[#F6F4EE]/95 backdrop-blur-md border-b border-[#123D35]/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-18 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-full overflow-hidden border border-[#123D35]/15 bg-white shadow-xs shrink-0 flex items-center justify-center">
+            <div className="w-11 h-11 rounded-xl overflow-hidden border border-[#123D35]/15 bg-white p-0.5 shadow-xs shrink-0 flex items-center justify-center">
               <img
                 src="/logo.jpg"
                 alt="TravelSphere Logo"
-                className="w-full h-full object-cover object-top scale-135"
+                className="w-full h-full object-contain rounded-lg"
               />
             </div>
             <div>
