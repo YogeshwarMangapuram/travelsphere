@@ -21,7 +21,8 @@ import { DESTINATIONS } from '../data/destinations';
 export default function DestinationDetail({ savedIds = [], onToggleSave, onAddToTrip }) {
   const { id } = useParams();
   const [activeTab, setActiveTab] = useState('Overview');
-  const [speaking, setSpeaking] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [voiceLang, setVoiceLang] = useState("en");
 
   const place = DESTINATIONS.find((d) => d.id === id) || DESTINATIONS[0];
   if (!place) return null;
@@ -34,17 +35,17 @@ export default function DestinationDetail({ savedIds = [], onToggleSave, onAddTo
 
   const toggleAudioGuide = () => {
     if (!('speechSynthesis' in window)) return;
-    if (speaking) {
+    if (isSpeaking) {
       window.speechSynthesis.cancel();
-      setSpeaking(false);
+      setIsSpeaking(false);
       return;
     }
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(
       `${place.name}. Located in ${place.locality}. ${place.summary} ${place.history}`
     );
-    utter.onend = () => setSpeaking(false);
-    setSpeaking(true);
+    utter.onend = () => setIsSpeaking(false);
+    setIsSpeaking(true);
     window.speechSynthesis.speak(utter);
   };
 
@@ -58,21 +59,46 @@ export default function DestinationDetail({ savedIds = [], onToggleSave, onAddTo
           <ArrowLeft className="w-4 h-4" /> Back to Explore
         </Link>
 
-        <button
-          type="button"
-          onClick={toggleAudioGuide}
-          className="inline-flex items-center gap-2 text-xs font-extrabold bg-[#123D35] text-[#F6F4EE] px-4 py-2 rounded-full shadow-xs hover:bg-[#0B2621] transition"
-        >
-          {speaking ? (
-            <>
-              <Square className="w-3.5 h-3.5 text-[#DDAA62]" /> Stop Audio Narration
-            </>
-          ) : (
-            <>
-              <Volume2 className="w-4 h-4 text-[#DDAA62]" /> Listen to History (AI Voice)
-            </>
-          )}
-        </button>
+        <div className="inline-flex items-center bg-[#123D35] text-[#F6F4EE] rounded-full p-1 shadow-xs border border-[#123D35]/15">
+          <button
+            type="button"
+            onClick={() => handleToggleVoice(voiceLang)}
+            className="flex items-center gap-2 px-3.5 py-1.5 text-xs font-extrabold rounded-full hover:bg-white/10 transition cursor-pointer"
+          >
+            <Volume2 className="w-4 h-4 text-[#DDAA62]" />
+            <span>
+              {isSpeaking
+                ? voiceLang === "te"
+                  ? "ఆపండి (Stop)"
+                  : "Stop Voice"
+                : "Listen to History (AI Voice)"}
+            </span>
+          </button>
+          <div className="flex items-center bg-black/25 rounded-full p-0.5 ml-1">
+            <button
+              type="button"
+              onClick={() => handleToggleVoice("en")}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold transition cursor-pointer ${
+                voiceLang === "en"
+                  ? "bg-[#DDAA62] text-[#123D35]"
+                  : "text-white/80 hover:text-white"
+              }`}
+            >
+              EN
+            </button>
+            <button
+              type="button"
+              onClick={() => handleToggleVoice("te")}
+              className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold transition cursor-pointer ${
+                voiceLang === "te"
+                  ? "bg-[#DDAA62] text-[#123D35]"
+                  : "text-white/80 hover:text-white"
+              }`}
+            >
+              తెలుగు
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* Hero Banner */}
