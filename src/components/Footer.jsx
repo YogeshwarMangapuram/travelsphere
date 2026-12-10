@@ -38,7 +38,7 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <Link to="/scan" className="hover:text-[#DDAA62] hover:underline transition">
+                <Link to="/scanner" className="hover:text-[#DDAA62] hover:underline transition">
                   Monument Camera Scanner
                 </Link>
               </li>

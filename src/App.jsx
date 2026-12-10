@@ -181,6 +181,7 @@ export default function App() {
               }
             />
           </Routes>
+          <Footer />
 
           {toast && (
             <div className="fixed bottom-20 xl:bottom-6 right-4 z-50 bg-[#123D35] text-[#F6F4EE] text-sm font-medium px-4 py-3 rounded-xl shadow-lg border border-[#DDAA62]/40">
