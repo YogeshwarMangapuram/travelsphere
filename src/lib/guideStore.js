@@ -335,17 +335,11 @@ export function subscribeToCloudBookings(onChange) {
     if (active && onChange) onChange(latest);
   };
 
-  // 1. Immediate sync on mount
   refresh();
-
-  // 2. Polling fallback every 4 seconds (works even if Supabase Realtime isn't toggled ON)
   const pollId = setInterval(refresh, 4000);
-
-  // 3. Re-sync when switching back to the browser tab
   const onFocus = () => refresh();
   window.addEventListener('focus', onFocus);
 
-  // 4. Live Supabase WebSocket subscription
   let channel = null;
   if (supabase) {
     channel = supabase
