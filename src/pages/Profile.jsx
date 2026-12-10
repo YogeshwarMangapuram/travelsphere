@@ -22,6 +22,7 @@ import {
   markGuideBookingsRead,
   syncBookingsFromCloud,
   subscribeToCloudBookings,
+  getCloudSyncStatus,
 } from '../lib/guideStore';
 
 export default function Profile({ user, onLogout, savedIds = [], tripIds = [] }) {
@@ -33,10 +34,11 @@ export default function Profile({ user, onLogout, savedIds = [], tripIds = [] })
     () => localStorage.getItem('ts_blood_group') || 'O+'
   );
   const [sosStatus, setSosStatus] = useState('');
+  const [cloudStatus, setCloudStatus] = useState(() => getCloudSyncStatus());
 
   useEffect(() => {
-    const sync = () => setBookings(getAllBookings());
-    syncBookingsFromCloud().then(setBookings);
+    const sync = () => { setBookings(getAllBookings()); setCloudStatus(getCloudSyncStatus()); };
+    syncBookingsFromCloud().then((list) => { setBookings(list); setCloudStatus(getCloudSyncStatus()); });
     const unsub = subscribeToCloudBookings(setBookings);
     window.addEventListener('ts-storage-sync', sync);
     window.addEventListener('storage', sync);
@@ -107,7 +109,7 @@ export default function Profile({ user, onLogout, savedIds = [], tripIds = [] })
 
   const isGuide = user.role === 'guide';
   const guideBookings = isGuide
-    ? bookings.filter((b) => b.guideId === user.id)
+    ? bookings.filter((b) => String(b.guideId || "").trim().toLowerCase() === String(user.id || "").trim().toLowerCase())
     : [];
   const travelerBookings = !isGuide
     ? bookings.filter(
@@ -145,6 +147,22 @@ export default function Profile({ user, onLogout, savedIds = [], tripIds = [] })
           className="bg-white/10 hover:bg-red-500/80 text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-2 self-start sm:self-center transition cursor-pointer"
         >
           <LogOut className="w-4 h-4" /> Sign Out
+        </button>
+      </div>
+
+      {/* Live Cloud Sync Diagnostic Banner */}
+      <div className={`rounded-2xl px-4 py-3 text-xs flex flex-wrap items-center justify-between gap-2 border ${cloudStatus.connected ? "bg-emerald-50 text-emerald-900 border-emerald-200" : "bg-amber-50 text-amber-900 border-amber-300"}`}>
+        <span className="font-bold">
+          {cloudStatus.connected
+            ? "● Live Cloud Sync Active — Cross-device bookings sync automatically every 4s"
+            : `▲ Local-Only Mode: ${cloudStatus.error || "Supabase not connected"}`}
+        </span>
+        <button
+          type="button"
+          onClick={() => syncBookingsFromCloud().then((list) => { setBookings(list); setCloudStatus(getCloudSyncStatus()); })}
+          className="underline font-extrabold cursor-pointer"
+        >
+          Refresh Now
         </button>
       </div>
 
