@@ -58,28 +58,37 @@ function safeReadJSON(key, fallback) {
   }
 }
 
+function userStorageKey(base, user) {
+  const id = user?.email?.trim().toLowerCase() || 'guest';
+  return `${base}_${id}`;
+}
+
 export default function App() {
   const [user, setUser] = useState(() => safeReadJSON('ts_user', null));
   const [savedIds, setSavedIds] = useState(() =>
-    safeReadJSON('ts_saved', ['warangal-fort', 'ramappa-temple'])
+    safeReadJSON(userStorageKey('ts_saved', safeReadJSON('ts_user', null)), [])
   );
   const [tripIds, setTripIds] = useState(() =>
-    safeReadJSON('ts_trip', ['thousand-pillar-temple', 'bhadrakali-temple', 'warangal-fort'])
+    safeReadJSON(userStorageKey('ts_trip', safeReadJSON('ts_user', null)), [])
   );
   const [toast, setToast] = useState('');
 
+  // Persist user and reload that specific user's saved places & trip stops
   useEffect(() => {
     if (user) localStorage.setItem('ts_user', JSON.stringify(user));
     else localStorage.removeItem('ts_user');
+
+    setSavedIds(safeReadJSON(userStorageKey('ts_saved', user), []));
+    setTripIds(safeReadJSON(userStorageKey('ts_trip', user), []));
   }, [user]);
 
   useEffect(() => {
-    localStorage.setItem('ts_saved', JSON.stringify(savedIds));
-  }, [savedIds]);
+    localStorage.setItem(userStorageKey('ts_saved', user), JSON.stringify(savedIds));
+  }, [savedIds, user]);
 
   useEffect(() => {
-    localStorage.setItem('ts_trip', JSON.stringify(tripIds));
-  }, [tripIds]);
+    localStorage.setItem(userStorageKey('ts_trip', user), JSON.stringify(tripIds));
+  }, [tripIds, user]);
 
   const showToast = (msg) => {
     setToast(msg);

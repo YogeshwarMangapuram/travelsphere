@@ -48,7 +48,7 @@ export default function Login({ onLogin }) {
     'Verified Warangal local guide offering personalized heritage walks, temple history, and local food trails.'
   );
 
-  // Handle Google OAuth return callback without creating duplicates
+  // Respect the exact role the user chose when clicking "Continue with Google"
   useEffect(() => {
     if (!supabase) return;
     let mounted = true;
@@ -63,7 +63,7 @@ export default function Login({ onLogin }) {
         userEmail.split('@')[0] ||
         'Traveler';
 
-      const pendingRole = localStorage.getItem('ts_pending_oauth_role') || 'traveler';
+      const intendedRole = localStorage.getItem('ts_pending_oauth_role') || 'traveler';
       localStorage.removeItem('ts_pending_oauth_role');
 
       await syncGuidesFromCloud();
@@ -72,10 +72,10 @@ export default function Login({ onLogin }) {
       );
       const existingAcc = await fetchAccountByEmail(userEmail);
 
-      // Reuse existing guide account if email belongs to a guide
-      if (existingGuide || existingAcc?.role === 'guide' || pendingRole === 'guide') {
+      // If user explicitly chose Local Guide on the login screen
+      if (intendedRole === 'guide') {
         const guideProfile = existingGuide || {
-          id: existingAcc?.id?.startsWith('TS-WGL-') ? existingAcc.id : generateGuideId(),
+          id: existingAcc?.guide_id || generateGuideId(),
           role: 'guide',
           name: existingAcc?.name || fullName,
           email: userEmail,
@@ -94,15 +94,27 @@ export default function Login({ onLogin }) {
           bio: 'Verified Warangal local guide.',
         };
         await registerOrUpdateGuide(guideProfile);
-        await saveAccountToCloud({ ...guideProfile, provider: 'google' });
-        onLogin({ ...guideProfile, role: 'guide', provider: 'google' });
+        await saveAccountToCloud({ ...guideProfile, role: 'guide', provider: 'google' });
+        onLogin({
+          ...guideProfile,
+          role: 'guide',
+          hasGuideProfile: true,
+          provider: 'google',
+        });
         navigate('/profile');
         return;
       }
 
-      // Reuse existing traveler account or create once
+      // Otherwise user explicitly chose Traveler — open Traveler Mode even if email also has a guide profile
+      const travelerId =
+        existingAcc?.id && !existingAcc.id.startsWith('TS-WGL-')
+          ? existingAcc.id
+          : `TRV-${Date.now().toString().slice(-4)}`;
+
       const travelerObj = {
-        id: existingAcc?.id || `TRV-${Date.now().toString().slice(-4)}`,
+        id: travelerId,
+        guideId: existingGuide?.id || null,
+        hasGuideProfile: Boolean(existingGuide),
         role: 'traveler',
         name: existingAcc?.name || fullName,
         email: userEmail,
@@ -139,7 +151,7 @@ export default function Login({ onLogin }) {
       setLoadingGoogle(false);
       setError(
         err?.message?.includes('not enabled')
-          ? 'Google Sign-In is still disabled in Supabase. Enable Google under Authentication → Providers first.'
+          ? 'Google Sign-In is disabled in Supabase. Enable Google under Authentication → Providers.'
           : err?.message || 'Unable to start Google Sign-In.'
       );
     }
@@ -158,28 +170,42 @@ export default function Login({ onLogin }) {
     setSubmitting(true);
 
     try {
+      await syncGuidesFromCloud();
+
       if (role === 'traveler') {
         const cleanEmail = email.trim().toLowerCase();
         const existing = await fetchAccountByEmail(cleanEmail);
+        const linkedGuide = getAllGuides().find(
+          (g) => g.email?.trim().toLowerCase() === cleanEmail
+        );
 
         if (mode === 'signin') {
-          if (!existing) {
+          if (!existing && !linkedGuide) {
             setError('No account found with this email. Click "Sign Up" to create your account first.');
             setSubmitting(false);
             return;
           }
-          if (existing.role === 'guide') {
-            setError('This email is registered as a Local Guide. Switch to the Local Guide tab above.');
-            setSubmitting(false);
-            return;
-          }
-          if (existing.password && existing.password !== password) {
+          if (existing?.password && existing.password !== password) {
             setError('Incorrect password. Please try again.');
             setSubmitting(false);
             return;
           }
-          await saveAccountToCloud(existing);
-          onLogin(existing);
+          const travelerSession = {
+            id:
+              existing?.id && !existing.id.startsWith('TS-WGL-')
+                ? existing.id
+                : `TRV-${Date.now().toString().slice(-4)}`,
+            guideId: linkedGuide?.id || null,
+            hasGuideProfile: Boolean(linkedGuide),
+            role: 'traveler',
+            name: existing?.name || linkedGuide?.name || cleanEmail.split('@')[0],
+            email: cleanEmail,
+            password: existing?.password || password,
+            city: existing?.city || 'Warangal, Telangana',
+            provider: existing?.provider || 'email',
+          };
+          await saveAccountToCloud(travelerSession);
+          onLogin(travelerSession);
           navigate('/');
           return;
         }
@@ -204,6 +230,8 @@ export default function Login({ onLogin }) {
 
         const travelerObj = {
           id: `TRV-${Date.now().toString().slice(-4)}`,
+          guideId: linkedGuide?.id || null,
+          hasGuideProfile: Boolean(linkedGuide),
           role: 'traveler',
           name: formattedName,
           email: cleanEmail,
@@ -219,7 +247,6 @@ export default function Login({ onLogin }) {
 
       // GUIDE SIGN IN
       if (mode === 'signin') {
-        await syncGuidesFromCloud();
         const cleanId = guideIdInput.trim();
         const existing = getAllGuides().find(
           (g) =>
@@ -227,7 +254,7 @@ export default function Login({ onLogin }) {
             g.email.toLowerCase() === cleanId.toLowerCase()
         );
         if (!existing) {
-          setError('Guide ID or Email not found. Check your ID or click "Register" to create a guide account.');
+          setError('Guide ID or Email not found. Check your ID or click "Register" to create a guide profile.');
           setSubmitting(false);
           return;
         }
@@ -237,24 +264,22 @@ export default function Login({ onLogin }) {
           setSubmitting(false);
           return;
         }
-        const guideSession = { ...existing, role: 'guide' };
+        const guideSession = { ...existing, role: 'guide', hasGuideProfile: true };
         await saveAccountToCloud({ ...guideSession, password: cloudAcc?.password || password });
         onLogin(guideSession);
         navigate('/profile');
         return;
       }
 
-      // GUIDE REGISTRATION — block duplicate email or duplicate guide profile
-      await syncGuidesFromCloud();
+      // GUIDE REGISTRATION — allow an existing traveler email to activate a guide profile once, block duplicate guide profiles
       const cleanGuideEmail = email.trim().toLowerCase();
       const dupGuide = getAllGuides().find(
         (g) => g.email?.trim().toLowerCase() === cleanGuideEmail
       );
-      const dupAccount = await fetchAccountByEmail(cleanGuideEmail);
 
-      if (dupGuide || dupAccount) {
+      if (dupGuide) {
         setError(
-          `This email is already registered${dupGuide ? ` under Guide ID ${dupGuide.id}` : ''}. Please sign in instead.`
+          `This email already has Guide ID ${dupGuide.id}. Switch to "Sign In" above.`
         );
         setSubmitting(false);
         return;
@@ -269,6 +294,7 @@ export default function Login({ onLogin }) {
       const guideObj = {
         id: newId,
         role: 'guide',
+        hasGuideProfile: true,
         name: name.trim(),
         email: cleanGuideEmail,
         password,
@@ -333,11 +359,11 @@ export default function Login({ onLogin }) {
           <div className="relative z-10 space-y-2.5 pt-6 border-t border-white/15 text-xs text-white/85">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#DDAA62] shrink-0" />
-              <span>Unique Cloud-Stored Accounts (No Duplicates)</span>
+              <span>Use One Email for Both Traveler & Guide Modes</span>
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#DDAA62] shrink-0" />
-              <span>Separate Traveler & Guide Dashboards</span>
+              <span>Separate Traveler & Guide Workspaces</span>
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#DDAA62] shrink-0" />
