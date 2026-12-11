@@ -203,7 +203,7 @@ export default function Footer() {
               <span className="text-white/80 font-medium">Designed & Developed by</span>
               <span className="font-extrabold text-[#DDAA62]">Mangapuram Yogeshwar</span>
               <span className="text-white/50">&amp;</span>
-              <span className="font-extrabold text-[#DDAA62]">Megaraj Vahesh</span>
+              <span className="font-extrabold text-[#DDAA62]">Megaraj Sri Vagesh</span>
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-4 text-[11px] text-white/65 pt-1">
@@ -214,7 +214,7 @@ export default function Footer() {
             </div>
 
             <p className="text-[11px] text-white/50">
-              © 2026 TravelSphere. Created by Mangapuram Yogeshwar &amp; Megaraj Vahesh. All rights reserved.
+              © 2026 TravelSphere. Created by Mangapuram Yogeshwar &amp; Megaraj Sri Vagesh. All rights reserved.
             </p>
           </div>
         </div>
