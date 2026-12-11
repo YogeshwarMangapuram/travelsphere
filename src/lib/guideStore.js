@@ -449,3 +449,60 @@ export async function markGuideBookingsRead(guideId) {
   }
   window.dispatchEvent(new Event('ts-storage-sync'));
 }
+
+export async function saveAccountToCloud(account) {
+  if (!supabase || !account?.email) return account;
+  try {
+    await supabase.from('accounts').upsert({
+      email: account.email.trim().toLowerCase(),
+      user_id: account.id,
+      name: account.name,
+      role: account.role || 'traveler',
+      guide_id: account.role === 'guide' ? account.id : null,
+      provider: account.provider || 'email',
+      password: account.password || null,
+      city: account.city || account.location || 'Warangal, Telangana',
+      last_login_at: new Date().toISOString(),
+    });
+  } catch (err) {
+    console.error('Account cloud sync error:', err);
+  }
+  return account;
+}
+
+export async function fetchAccountByEmail(email) {
+  if (!supabase || !email) return null;
+  try {
+    const { data, error } = await supabase
+      .from('accounts')
+      .select('*')
+      .eq('email', email.trim().toLowerCase())
+      .maybeSingle();
+    if (error || !data) return null;
+    return {
+      id: data.guide_id || data.user_id,
+      name: data.name,
+      email: data.email,
+      role: data.role,
+      provider: data.provider,
+      password: data.password,
+      city: data.city,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function signInWithGoogleOAuth(intendedRole = 'traveler') {
+  if (!supabase) {
+    throw new Error('Supabase is not configured in this environment.');
+  }
+  localStorage.setItem('ts_pending_oauth_role', intendedRole);
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo: `${window.location.origin}/login`,
+    },
+  });
+  if (error) throw error;
+}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Compass,
@@ -15,26 +15,29 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import {
+  supabase,
   generateGuideId,
   getAllGuides,
   registerOrUpdateGuide,
   syncGuidesFromCloud,
+  saveAccountToCloud,
+  fetchAccountByEmail,
+  signInWithGoogleOAuth,
 } from '../lib/guideStore';
 
 export default function Login({ onLogin }) {
   const navigate = useNavigate();
-  const [role, setRole] = useState('traveler'); // 'traveler' | 'guide'
-  const [mode, setMode] = useState('signin'); // 'signin' | 'register'
+  const [role, setRole] = useState('traveler');
+  const [mode, setMode] = useState('signin');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [loadingGoogle, setLoadingGoogle] = useState(false);
 
-  // Auth fields
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [guideIdInput, setGuideIdInput] = useState('');
 
-  // Guide registration fields
   const [specialty, setSpecialty] = useState('Heritage Guide');
   const [location, setLocation] = useState('Hanamkonda & Fort Warangal');
   const [languages, setLanguages] = useState('Telugu, English, Hindi');
@@ -42,6 +45,100 @@ export default function Login({ onLogin }) {
   const [bio, setBio] = useState(
     'Verified Warangal local guide offering personalized heritage walks, temple history, and local food trails.'
   );
+
+  // Handle Google OAuth return callback
+  useEffect(() => {
+    if (!supabase) return;
+    let mounted = true;
+
+    const handleOAuthSession = async (session) => {
+      if (!session?.user || !mounted) return;
+      const gUser = session.user;
+      const userEmail = (gUser.email || '').toLowerCase();
+      const fullName =
+        gUser.user_metadata?.full_name ||
+        gUser.user_metadata?.name ||
+        userEmail.split('@')[0] ||
+        'Traveler';
+
+      const pendingRole = localStorage.getItem('ts_pending_oauth_role') || 'traveler';
+      localStorage.removeItem('ts_pending_oauth_role');
+
+      await syncGuidesFromCloud();
+      const matchedGuide = getAllGuides().find(
+        (g) => g.email?.toLowerCase() === userEmail
+      );
+
+      if (matchedGuide || pendingRole === 'guide') {
+        const guideProfile = matchedGuide || {
+          id: generateGuideId(),
+          role: 'guide',
+          name: fullName,
+          email: userEmail,
+          specialty: 'Heritage Guide',
+          location: 'Warangal & Hanamkonda',
+          languages: ['Telugu', 'English'],
+          tags: ['Heritage Guide', 'Warangal Fort'],
+          price: 800,
+          rating: '5.0',
+          reviews: 1,
+          experience: 'Verified Local',
+          verified: true,
+          avatar:
+            gUser.user_metadata?.avatar_url ||
+            'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80',
+          bio: 'Verified Warangal local guide.',
+        };
+        await registerOrUpdateGuide(guideProfile);
+        await saveAccountToCloud({ ...guideProfile, provider: 'google' });
+        onLogin({ ...guideProfile, role: 'guide', provider: 'google' });
+        navigate('/profile');
+        return;
+      }
+
+      const existingAcc = await fetchAccountByEmail(userEmail);
+      const travelerObj = {
+        id: existingAcc?.id || `TRV-${Date.now().toString().slice(-4)}`,
+        role: 'traveler',
+        name: fullName,
+        email: userEmail,
+        city: existingAcc?.city || 'Warangal, Telangana',
+        provider: 'google',
+      };
+      await saveAccountToCloud(travelerObj);
+      onLogin(travelerObj);
+      navigate('/');
+    };
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (data?.session) handleOAuthSession(data.session);
+    });
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_IN' && session) {
+        handleOAuthSession(session);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      authListener?.subscription?.unsubscribe();
+    };
+  }, [navigate, onLogin]);
+
+  const handleGoogleClick = async () => {
+    setError('');
+    setLoadingGoogle(true);
+    try {
+      await signInWithGoogleOAuth(role);
+    } catch (err) {
+      setLoadingGoogle(false);
+      setError(
+        err?.message ||
+          'Google Sign-In is not enabled yet in Supabase Authentication → Providers.'
+      );
+    }
+  };
 
   const handleRoleChange = async (nextRole) => {
     if (nextRole === 'guide') await syncGuidesFromCloud();
@@ -55,36 +152,81 @@ export default function Login({ onLogin }) {
     setError('');
 
     if (role === 'traveler') {
-      const displayName =
-        name.trim() ||
-        (email.includes('@') ? email.split('@')[0].replace(/[._]/g, ' ') : 'Yogeshwar');
-      const formattedName = displayName
+      const cleanEmail = email.trim().toLowerCase();
+      const existing = await fetchAccountByEmail(cleanEmail);
+
+      if (mode === 'signin') {
+        if (existing && existing.password && existing.password !== password) {
+          setError('Incorrect password for this account.');
+          return;
+        }
+        const displayName =
+          existing?.name ||
+          name.trim() ||
+          cleanEmail
+            .split('@')[0]
+            .replace(/[._]/g, ' ')
+            .split(' ')
+            .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+            .join(' ');
+
+        const travelerObj = {
+          id: existing?.id || `TRV-${Date.now().toString().slice(-4)}`,
+          role: 'traveler',
+          name: displayName,
+          email: cleanEmail,
+          password: existing?.password || password,
+          city: existing?.city || 'Warangal, Telangana',
+          provider: 'email',
+        };
+        await saveAccountToCloud(travelerObj);
+        onLogin(travelerObj);
+        navigate('/');
+        return;
+      }
+
+      // Traveler Register
+      const formattedName = name
+        .trim()
         .split(' ')
         .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
         .join(' ');
-
-      onLogin({
-        id: `TRV-${Date.now().toString().slice(-4)}`,
+      const travelerObj = {
+        id: existing?.id || `TRV-${Date.now().toString().slice(-4)}`,
         role: 'traveler',
         name: formattedName,
-        email: email.trim() || 'traveler@travelsphere.in',
+        email: cleanEmail,
+        password,
         city: 'Warangal, Telangana',
-      });
+        provider: 'email',
+      };
+      await saveAccountToCloud(travelerObj);
+      onLogin(travelerObj);
       navigate('/');
       return;
     }
 
     // Guide Sign In
     if (mode === 'signin') {
-      const cleanId = guideIdInput.trim().toUpperCase();
+      await syncGuidesFromCloud();
+      const cleanId = guideIdInput.trim();
       const existing = getAllGuides().find(
-        (g) => g.id.toUpperCase() === cleanId || g.email.toLowerCase() === cleanId.toLowerCase()
+        (g) =>
+          g.id.toUpperCase() === cleanId.toUpperCase() ||
+          g.email.toLowerCase() === cleanId.toLowerCase()
       );
       if (!existing) {
         setError('Invalid Guide ID or Email. Please check your credentials or register as a new guide.');
         return;
       }
-      onLogin({ ...existing, role: 'guide' });
+      const cloudAcc = await fetchAccountByEmail(existing.email);
+      if (cloudAcc?.password && cloudAcc.password !== password) {
+        setError('Incorrect guide password.');
+        return;
+      }
+      const guideSession = { ...existing, role: 'guide' };
+      await saveAccountToCloud({ ...guideSession, password: cloudAcc?.password || password });
+      onLogin(guideSession);
       navigate('/profile');
       return;
     }
@@ -95,7 +237,8 @@ export default function Login({ onLogin }) {
       id: newId,
       role: 'guide',
       name: name.trim(),
-      email: email.trim(),
+      email: email.trim().toLowerCase(),
+      password,
       specialty,
       location: location.trim() || 'Warangal & Hanamkonda',
       languages: languages
@@ -114,6 +257,7 @@ export default function Login({ onLogin }) {
     };
 
     await registerOrUpdateGuide(guideObj);
+    await saveAccountToCloud(guideObj);
     onLogin(guideObj);
     navigate('/profile');
   };
@@ -121,7 +265,6 @@ export default function Login({ onLogin }) {
   return (
     <div className="min-h-[calc(100vh-4.5rem)] bg-[#F6F4EE] flex items-center justify-center px-4 py-8 pb-28">
       <div className="max-w-4xl w-full grid grid-cols-1 lg:grid-cols-12 bg-white rounded-[2rem] overflow-hidden border border-[#123D35]/10 shadow-xl">
-        {/* Left Visual Brand Panel */}
         <div className="lg:col-span-5 relative bg-[#123D35] text-[#F6F4EE] p-8 flex flex-col justify-between overflow-hidden min-h-[260px]">
           <img
             src="/places/warangal-fort.jpg"
@@ -138,37 +281,40 @@ export default function Login({ onLogin }) {
               <Compass className="w-6 h-6" />
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-white leading-tight">
-              Your Gateway to Kakatiya Heritage
+              {role === 'guide'
+                ? 'Local Guide Partner Workspace'
+                : 'Your Gateway to Kakatiya Heritage'}
             </h1>
             <p className="text-xs sm:text-sm text-white/80 leading-relaxed">
-              Sign in to sync your saved Warangal destinations, build custom routes, and connect with verified local guides.
+              {role === 'guide'
+                ? 'Dedicated portal for verified Warangal guides to receive live booking alerts, accept trips, and manage daily rates.'
+                : 'Sign in with Google or email to sync your Warangal trips and connect with verified local guides.'}
             </p>
           </div>
 
           <div className="relative z-10 space-y-2.5 pt-6 border-t border-white/15 text-xs text-white/85">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#DDAA62] shrink-0" />
-              <span>30 Curated Warangal & Mulugu Landmarks</span>
+              <span>Cloud-Synced Accounts Across Devices</span>
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#DDAA62] shrink-0" />
-              <span>Verified Local Guide Booking & Live Alerts</span>
+              <span>Separate Traveler & Guide Dashboards</span>
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#DDAA62] shrink-0" />
-              <span>Bilingual English & తెలుగు AI Assistant</span>
+              <span>Real-Time Booking Notifications</span>
             </div>
           </div>
         </div>
 
-        {/* Right Authentication Form */}
         <form onSubmit={handleSubmit} className="lg:col-span-7 p-7 sm:p-10 space-y-5">
           {/* Role Switcher */}
           <div className="grid grid-cols-2 gap-1.5 bg-[#F6F4EE] p-1.5 rounded-2xl">
             <button
               type="button"
               onClick={() => handleRoleChange('traveler')}
-              className={`py-2.5 px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 transition ${
+              className={`py-2.5 px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 transition cursor-pointer ${
                 role === 'traveler'
                   ? 'bg-[#123D35] text-[#F6F4EE] shadow-xs'
                   : 'text-[#123D35]/70 hover:text-[#123D35]'
@@ -179,7 +325,7 @@ export default function Login({ onLogin }) {
             <button
               type="button"
               onClick={() => handleRoleChange('guide')}
-              className={`py-2.5 px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 transition ${
+              className={`py-2.5 px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 transition cursor-pointer ${
                 role === 'guide'
                   ? 'bg-[#123D35] text-[#F6F4EE] shadow-xs'
                   : 'text-[#123D35]/70 hover:text-[#123D35]'
@@ -189,23 +335,57 @@ export default function Login({ onLogin }) {
             </button>
           </div>
 
-          {/* Heading & Sign In / Create Account Tabs */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          {/* Google Sign-In Button */}
+          <button
+            type="button"
+            onClick={handleGoogleClick}
+            disabled={loadingGoogle}
+            className="w-full bg-white hover:bg-[#F6F4EE] text-[#123D35] border border-[#123D35]/20 text-xs font-extrabold py-3 px-4 rounded-xl flex items-center justify-center gap-2.5 transition shadow-2xs cursor-pointer"
+          >
+            <svg className="w-4 h-4" viewBox="0 0 24 24">
+              <path
+                fill="#4285F4"
+                d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+              />
+              <path
+                fill="#34A853"
+                d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+              />
+              <path
+                fill="#EA4335"
+                d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+              />
+            </svg>
+            <span>
+              {loadingGoogle
+                ? 'Connecting to Google...'
+                : `Continue with Google (${role === 'guide' ? 'Guide' : 'Traveler'})`}
+            </span>
+          </button>
+
+          <div className="relative flex items-center justify-center">
+            <div className="border-t border-[#123D35]/10 w-full" />
+            <span className="bg-white px-3 text-[11px] font-bold text-[#123D35]/45 uppercase">
+              or with email
+            </span>
+            <div className="border-t border-[#123D35]/10 w-full" />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-xl font-extrabold text-[#123D35]">
+              <h2 className="text-lg font-extrabold text-[#123D35]">
                 {role === 'traveler'
                   ? mode === 'signin'
-                    ? 'Welcome Back'
+                    ? 'Traveler Sign In'
                     : 'Create Traveler Account'
                   : mode === 'signin'
                   ? 'Guide Partner Sign In'
                   : 'Register as Local Guide'}
               </h2>
-              <p className="text-xs text-[#123D35]/65 mt-0.5">
-                {role === 'traveler'
-                  ? 'Enter your credentials to access your trips'
-                  : 'Sign in with your verified Guide ID to manage bookings'}
-              </p>
             </div>
 
             <div className="flex items-center gap-1 bg-[#F6F4EE] p-1 rounded-xl text-xs">
@@ -215,7 +395,7 @@ export default function Login({ onLogin }) {
                   setMode('signin');
                   setError('');
                 }}
-                className={`px-3 py-1.5 rounded-lg font-bold transition ${
+                className={`px-3 py-1.5 rounded-lg font-bold transition cursor-pointer ${
                   mode === 'signin'
                     ? 'bg-white text-[#123D35] shadow-2xs'
                     : 'text-[#123D35]/65'
@@ -229,7 +409,7 @@ export default function Login({ onLogin }) {
                   setMode('register');
                   setError('');
                 }}
-                className={`px-3 py-1.5 rounded-lg font-bold transition ${
+                className={`px-3 py-1.5 rounded-lg font-bold transition cursor-pointer ${
                   mode === 'register'
                     ? 'bg-white text-[#123D35] shadow-2xs'
                     : 'text-[#123D35]/65'
@@ -246,63 +426,56 @@ export default function Login({ onLogin }) {
             </div>
           )}
 
-          {/* TRAVELER FORM */}
           {role === 'traveler' && (
-            <div className="space-y-4">
+            <div className="space-y-3.5">
               {mode === 'register' && (
                 <div>
-                  <label className="block text-xs font-bold text-[#123D35] mb-1.5">
-                    Full Name
-                  </label>
+                  <label className="block text-xs font-bold text-[#123D35] mb-1">Full Name</label>
                   <div className="relative">
-                    <User className="w-4 h-4 text-[#123D35]/45 absolute left-3.5 top-3.5" />
+                    <User className="w-4 h-4 text-[#123D35]/45 absolute left-3.5 top-3" />
                     <input
                       type="text"
                       required
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Enter your full name"
-                      className="w-full pl-10 pr-4 py-3 rounded-xl border border-[#123D35]/20 text-sm text-[#123D35] focus:outline-none focus:border-[#123D35]"
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#123D35]/20 text-sm text-[#123D35]"
                     />
                   </div>
                 </div>
               )}
 
               <div>
-                <label className="block text-xs font-bold text-[#123D35] mb-1.5">
-                  Email Address
-                </label>
+                <label className="block text-xs font-bold text-[#123D35] mb-1">Email Address</label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-[#123D35]/45 absolute left-3.5 top-3.5" />
+                  <Mail className="w-4 h-4 text-[#123D35]/45 absolute left-3.5 top-3" />
                   <input
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-[#123D35]/20 text-sm text-[#123D35] focus:outline-none focus:border-[#123D35]"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#123D35]/20 text-sm text-[#123D35]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[#123D35] mb-1.5">
-                  Password
-                </label>
+                <label className="block text-xs font-bold text-[#123D35] mb-1">Password</label>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-[#123D35]/45 absolute left-3.5 top-3.5" />
+                  <Lock className="w-4 h-4 text-[#123D35]/45 absolute left-3.5 top-3" />
                   <input
                     type={showPassword ? 'text' : 'password'}
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full pl-10 pr-10 py-3 rounded-xl border border-[#123D35]/20 text-sm text-[#123D35] focus:outline-none focus:border-[#123D35]"
+                    className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-[#123D35]/20 text-sm text-[#123D35]"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3.5 top-3.5 text-[#123D35]/45 hover:text-[#123D35]"
+                    className="absolute right-3.5 top-3 text-[#123D35]/45 hover:text-[#123D35]"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -311,44 +484,41 @@ export default function Login({ onLogin }) {
             </div>
           )}
 
-          {/* GUIDE SIGN IN FORM */}
           {role === 'guide' && mode === 'signin' && (
-            <div className="space-y-4">
+            <div className="space-y-3.5">
               <div>
-                <label className="block text-xs font-bold text-[#123D35] mb-1.5">
+                <label className="block text-xs font-bold text-[#123D35] mb-1">
                   Guide ID or Registered Email
                 </label>
                 <div className="relative">
-                  <BadgeCheck className="w-4 h-4 text-[#DDAA62] absolute left-3.5 top-3.5" />
+                  <BadgeCheck className="w-4 h-4 text-[#DDAA62] absolute left-3.5 top-3" />
                   <input
                     type="text"
                     required
                     value={guideIdInput}
                     onChange={(e) => setGuideIdInput(e.target.value)}
                     placeholder="e.g. TS-WGL-101"
-                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-[#123D35]/20 text-sm font-mono font-bold text-[#123D35] focus:outline-none focus:border-[#123D35]"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#123D35]/20 text-sm font-mono font-bold text-[#123D35]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[#123D35] mb-1.5">
-                  Password
-                </label>
+                <label className="block text-xs font-bold text-[#123D35] mb-1">Password</label>
                 <div className="relative">
-                  <Lock className="w-4 h-4 text-[#123D35]/45 absolute left-3.5 top-3.5" />
+                  <Lock className="w-4 h-4 text-[#123D35]/45 absolute left-3.5 top-3" />
                   <input
                     type={showPassword ? 'text' : 'password'}
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full pl-10 pr-10 py-3 rounded-xl border border-[#123D35]/20 text-sm text-[#123D35] focus:outline-none focus:border-[#123D35]"
+                    className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-[#123D35]/20 text-sm text-[#123D35]"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3.5 top-3.5 text-[#123D35]/45 hover:text-[#123D35]"
+                    className="absolute right-3.5 top-3 text-[#123D35]/45 hover:text-[#123D35]"
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -357,9 +527,8 @@ export default function Login({ onLogin }) {
             </div>
           )}
 
-          {/* GUIDE REGISTRATION FORM */}
           {role === 'guide' && mode === 'register' && (
-            <div className="space-y-3.5">
+            <div className="space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-[#123D35] mb-1">Full Name</label>
@@ -369,7 +538,7 @@ export default function Login({ onLogin }) {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Your full name"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#123D35]/20 text-sm text-[#123D35]"
+                    className="w-full px-3.5 py-2 rounded-xl border border-[#123D35]/20 text-sm text-[#123D35]"
                   />
                 </div>
                 <div>
@@ -380,7 +549,7 @@ export default function Login({ onLogin }) {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="guide@example.com"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#123D35]/20 text-sm text-[#123D35]"
+                    className="w-full px-3.5 py-2 rounded-xl border border-[#123D35]/20 text-sm text-[#123D35]"
                   />
                 </div>
               </div>
@@ -391,7 +560,7 @@ export default function Login({ onLogin }) {
                   <select
                     value={specialty}
                     onChange={(e) => setSpecialty(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#123D35]/20 text-sm text-[#123D35] bg-white"
+                    className="w-full px-3.5 py-2 rounded-xl border border-[#123D35]/20 text-sm text-[#123D35] bg-white"
                   >
                     <option>Heritage Guide</option>
                     <option>Temple Guide</option>
@@ -410,7 +579,7 @@ export default function Login({ onLogin }) {
                       required
                       value={price}
                       onChange={(e) => setPrice(e.target.value)}
-                      className="w-full pl-8 pr-3 py-2.5 rounded-xl border border-[#123D35]/20 text-sm text-[#123D35]"
+                      className="w-full pl-8 pr-3 py-2 rounded-xl border border-[#123D35]/20 text-sm text-[#123D35]"
                     />
                   </div>
                 </div>
@@ -425,7 +594,7 @@ export default function Login({ onLogin }) {
                       type="text"
                       value={location}
                       onChange={(e) => setLocation(e.target.value)}
-                      className="w-full pl-8 pr-3 py-2.5 rounded-xl border border-[#123D35]/20 text-sm text-[#123D35]"
+                      className="w-full pl-8 pr-3 py-2 rounded-xl border border-[#123D35]/20 text-sm text-[#123D35]"
                     />
                   </div>
                 </div>
@@ -439,7 +608,7 @@ export default function Login({ onLogin }) {
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#123D35]/20 text-sm text-[#123D35]"
+                    className="w-full px-3.5 py-2 rounded-xl border border-[#123D35]/20 text-sm text-[#123D35]"
                   />
                 </div>
               </div>
@@ -468,7 +637,7 @@ export default function Login({ onLogin }) {
                   ? 'Sign In to TravelSphere'
                   : 'Create Traveler Account'
                 : mode === 'signin'
-                ? 'Sign In to Guide Dashboard'
+                ? 'Sign In to Guide Workspace'
                 : 'Generate Guide ID & Register'}
             </span>
             <ArrowRight className="w-4 h-4 text-[#DDAA62]" />

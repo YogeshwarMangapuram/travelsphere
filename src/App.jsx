@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Navbar from './components/Navbar';
-import Footer from "./components/Footer";
+import Footer from './components/Footer';
 import Home from './pages/Home';
 import DestinationDetail from './pages/DestinationDetail';
 import MapExplore from './pages/MapExplore';
@@ -12,6 +12,7 @@ import Profile from './pages/Profile';
 import Login from './pages/Login';
 import Scanner from './pages/Scanner';
 import Guides from './pages/Guides';
+import { supabase } from './lib/guideStore';
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -90,7 +91,12 @@ export default function App() {
     showToast(`Welcome back, ${userData.name}!`);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    if (supabase) {
+      try {
+        await supabase.auth.signOut();
+      } catch {}
+    }
     setUser(null);
     showToast('Signed out of TravelSphere');
   };
@@ -114,6 +120,8 @@ export default function App() {
     });
   };
 
+  const isGuide = user?.role === 'guide';
+
   return (
     <ErrorBoundary>
       <BrowserRouter>
@@ -123,63 +131,96 @@ export default function App() {
             <Route
               path="/"
               element={
-                <Home
-                  user={user}
-                  savedIds={savedIds}
-                  onToggleSave={toggleSave}
-                  onAddToTrip={addToTrip}
-                />
+                isGuide ? (
+                  <Navigate to="/profile" replace />
+                ) : (
+                  <Home
+                    user={user}
+                    savedIds={savedIds}
+                    onToggleSave={toggleSave}
+                    onAddToTrip={addToTrip}
+                  />
+                )
               }
             />
             <Route path="/login" element={<Login onLogin={handleLogin} />} />
             <Route
               path="/map"
               element={
-                <MapExplore
-                  savedIds={savedIds}
-                  onToggleSave={toggleSave}
-                  onAddToTrip={addToTrip}
-                />
+                isGuide ? (
+                  <Navigate to="/profile" replace />
+                ) : (
+                  <MapExplore
+                    savedIds={savedIds}
+                    onToggleSave={toggleSave}
+                    onAddToTrip={addToTrip}
+                  />
+                )
               }
             />
-            <Route path="/scanner" element={<Scanner />} />
-            <Route path="/guides" element={<Guides user={user} />} />
+            <Route
+              path="/scanner"
+              element={isGuide ? <Navigate to="/profile" replace /> : <Scanner />}
+            />
+            <Route
+              path="/guides"
+              element={isGuide ? <Navigate to="/profile" replace /> : <Guides user={user} />}
+            />
             <Route
               path="/destination/:id"
               element={
-                <DestinationDetail
-                  savedIds={savedIds}
-                  onToggleSave={toggleSave}
-                  onAddToTrip={addToTrip}
-                />
+                isGuide ? (
+                  <Navigate to="/profile" replace />
+                ) : (
+                  <DestinationDetail
+                    savedIds={savedIds}
+                    onToggleSave={toggleSave}
+                    onAddToTrip={addToTrip}
+                  />
+                )
               }
             />
             <Route
               path="/planner"
-              element={<Planner tripIds={tripIds} setTripIds={setTripIds} />}
+              element={
+                isGuide ? (
+                  <Navigate to="/profile" replace />
+                ) : (
+                  <Planner tripIds={tripIds} setTripIds={setTripIds} />
+                )
+              }
             />
             <Route
               path="/saved"
               element={
-                <Saved
-                  savedIds={savedIds}
-                  onToggleSave={toggleSave}
-                  onAddToTrip={addToTrip}
-                />
+                isGuide ? (
+                  <Navigate to="/profile" replace />
+                ) : (
+                  <Saved
+                    savedIds={savedIds}
+                    onToggleSave={toggleSave}
+                    onAddToTrip={addToTrip}
+                  />
+                )
               }
             />
-            <Route path="/ai-guide" element={<AiAssistant />} />
+            <Route
+              path="/ai-guide"
+              element={isGuide ? <Navigate to="/profile" replace /> : <AiAssistant />}
+            />
             <Route
               path="/profile"
               element={
                 <Profile
                   user={user}
+                  onUserUpdate={setUser}
                   onLogout={handleLogout}
                   savedIds={savedIds}
                   tripIds={tripIds}
                 />
               }
             />
+            <Route path="*" element={<Navigate to={isGuide ? '/profile' : '/'} replace />} />
           </Routes>
           <Footer />
 

@@ -12,21 +12,26 @@ import {
   LogIn,
   LogOut,
   Bell,
+  Briefcase,
+  Sliders,
 } from 'lucide-react';
 import { getAllBookings, syncBookingsFromCloud, subscribeToCloudBookings } from '../lib/guideStore';
 
 export default function Navbar({ user, onLogout }) {
   const { pathname } = useLocation();
   const [unreadCount, setUnreadCount] = useState(0);
+  const isGuide = user?.role === 'guide';
 
   useEffect(() => {
     const computeUnread = () => {
-      if (user?.role !== 'guide') {
+      if (!isGuide) {
         setUnreadCount(0);
         return;
       }
       const count = getAllBookings().filter(
-        (b) => b.guideId === user.id && b.unreadByGuide
+        (b) =>
+          String(b.guideId || '').trim().toLowerCase() ===
+            String(user.id || '').trim().toLowerCase() && b.unreadByGuide
       ).length;
       setUnreadCount(count);
     };
@@ -40,9 +45,9 @@ export default function Navbar({ user, onLogout }) {
       window.removeEventListener('storage', computeUnread);
       unsub();
     };
-  }, [user]);
+  }, [user, isGuide]);
 
-  const navItems = [
+  const travelerNavItems = [
     { path: '/', label: 'Explore', icon: Compass },
     { path: '/map', label: 'Map', icon: Map },
     { path: '/scanner', label: 'Scan', icon: Camera },
@@ -53,19 +58,33 @@ export default function Navbar({ user, onLogout }) {
     { path: '/profile', label: 'Profile', icon: User },
   ];
 
-  const mobileItems = [
-    { path: '/', label: 'Home', icon: Compass },
-    { path: '/map', label: 'Map', icon: Map },
-    { path: '/scanner', label: 'Scan', icon: Camera },
-    { path: '/guides', label: 'Guides', icon: Users },
-    { path: '/profile', label: 'Profile', icon: User },
+  const guideNavItems = [
+    { path: '/profile', label: 'Guide Workspace', icon: Briefcase },
+    { path: '/profile?tab=bookings', label: 'Booking Requests', icon: Bell },
+    { path: '/profile?tab=settings', label: 'Rates & Profile', icon: Sliders },
   ];
+
+  const navItems = isGuide ? guideNavItems : travelerNavItems;
+
+  const mobileItems = isGuide
+    ? [
+        { path: '/profile', label: 'Workspace', icon: Briefcase },
+        { path: '/profile?tab=bookings', label: 'Bookings', icon: Bell },
+        { path: '/profile?tab=settings', label: 'Rates & Bio', icon: Sliders },
+      ]
+    : [
+        { path: '/', label: 'Home', icon: Compass },
+        { path: '/map', label: 'Map', icon: Map },
+        { path: '/scanner', label: 'Scan', icon: Camera },
+        { path: '/guides', label: 'Guides', icon: Users },
+        { path: '/profile', label: 'Profile', icon: User },
+      ];
 
   return (
     <>
       <header className="sticky top-0 z-40 bg-[#F6F4EE]/95 backdrop-blur-md border-b border-[#123D35]/10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-18 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-3 group">
+          <Link to={isGuide ? '/profile' : '/'} className="flex items-center gap-3 group">
             <div className="w-11 h-11 rounded-xl overflow-hidden border border-[#123D35]/15 bg-white p-0.5 shadow-xs shrink-0 flex items-center justify-center">
               <img
                 src="/logo.jpg"
@@ -78,14 +97,17 @@ export default function Navbar({ user, onLogout }) {
                 TravelSphere
               </span>
               <span className="text-[11px] font-semibold text-[#123D35]/60 tracking-wider uppercase mt-0.5 block">
-                Discover · Explore · Experience
+                {isGuide ? 'Local Guide Partner Portal' : 'Discover · Explore · Experience'}
               </span>
             </div>
           </Link>
 
           <nav className="hidden xl:flex items-center gap-1 bg-white/90 p-1.5 rounded-2xl border border-[#123D35]/10 shadow-xs">
             {navItems.map(({ path, label, icon: Icon }) => {
-              const active = pathname === path;
+              const active =
+                path.includes('?')
+                  ? `${pathname}${window.location.search}` === path
+                  : pathname === path && !window.location.search;
               return (
                 <Link
                   key={path}
@@ -104,7 +126,7 @@ export default function Navbar({ user, onLogout }) {
           </nav>
 
           <div className="flex items-center gap-2">
-            {user?.role === 'guide' && (
+            {isGuide && (
               <Link
                 to="/profile"
                 title="Guide Booking Notifications"
@@ -129,18 +151,17 @@ export default function Navbar({ user, onLogout }) {
                     <span className="text-xs font-bold text-[#123D35] max-w-[110px] truncate block leading-none">
                       {user.name}
                     </span>
-                    {user.role === 'guide' && (
-                      <span className="text-[10px] font-mono font-extrabold text-[#123D35]/65 block">
-                        {user.id}
-                      </span>
-                    )}
+                    <span className="text-[10px] font-mono font-extrabold text-[#123D35]/65 block">
+                      {isGuide ? `GUIDE · ${user.id}` : 'TRAVELER'}
+                    </span>
                   </div>
                 </Link>
                 <button
                   type="button"
                   onClick={onLogout}
+                  aria-label="Sign Out"
                   title="Sign Out"
-                  className="p-1.5 text-[#123D35]/60 hover:text-red-600 transition"
+                  className="p-1.5 text-[#123D35]/60 hover:text-red-600 transition cursor-pointer"
                 >
                   <LogOut className="w-4 h-4" />
                 </button>
@@ -160,7 +181,7 @@ export default function Navbar({ user, onLogout }) {
 
       <nav className="xl:hidden fixed bottom-3 inset-x-3 z-40 bg-[#123D35]/95 backdrop-blur-md text-[#F6F4EE] rounded-2xl shadow-xl px-1.5 py-2 flex justify-around border border-white/10">
         {mobileItems.map(({ path, label, icon: Icon }) => {
-          const active = pathname === path;
+          const active = pathname === path.split('?')[0];
           return (
             <Link
               key={path}
@@ -171,7 +192,7 @@ export default function Navbar({ user, onLogout }) {
             >
               <Icon className="w-4 h-4" />
               {label}
-              {path === '/profile' && unreadCount > 0 && (
+              {path.startsWith('/profile') && unreadCount > 0 && (
                 <span className="absolute top-1 right-1.5 w-2 h-2 rounded-full bg-red-500" />
               )}
             </Link>
