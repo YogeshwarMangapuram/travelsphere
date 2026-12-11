@@ -13,6 +13,7 @@ import {
   MapPin,
   IndianRupee,
   CheckCircle2,
+  Loader2,
 } from 'lucide-react';
 import {
   supabase,
@@ -31,6 +32,7 @@ export default function Login({ onLogin }) {
   const [mode, setMode] = useState('signin');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [loadingGoogle, setLoadingGoogle] = useState(false);
 
   const [name, setName] = useState('');
@@ -46,7 +48,7 @@ export default function Login({ onLogin }) {
     'Verified Warangal local guide offering personalized heritage walks, temple history, and local food trails.'
   );
 
-  // Handle Google OAuth return callback
+  // Handle Google OAuth return callback without creating duplicates
   useEffect(() => {
     if (!supabase) return;
     let mounted = true;
@@ -54,7 +56,7 @@ export default function Login({ onLogin }) {
     const handleOAuthSession = async (session) => {
       if (!session?.user || !mounted) return;
       const gUser = session.user;
-      const userEmail = (gUser.email || '').toLowerCase();
+      const userEmail = (gUser.email || '').trim().toLowerCase();
       const fullName =
         gUser.user_metadata?.full_name ||
         gUser.user_metadata?.name ||
@@ -65,18 +67,20 @@ export default function Login({ onLogin }) {
       localStorage.removeItem('ts_pending_oauth_role');
 
       await syncGuidesFromCloud();
-      const matchedGuide = getAllGuides().find(
-        (g) => g.email?.toLowerCase() === userEmail
+      const existingGuide = getAllGuides().find(
+        (g) => g.email?.trim().toLowerCase() === userEmail
       );
+      const existingAcc = await fetchAccountByEmail(userEmail);
 
-      if (matchedGuide || pendingRole === 'guide') {
-        const guideProfile = matchedGuide || {
-          id: generateGuideId(),
+      // Reuse existing guide account if email belongs to a guide
+      if (existingGuide || existingAcc?.role === 'guide' || pendingRole === 'guide') {
+        const guideProfile = existingGuide || {
+          id: existingAcc?.id?.startsWith('TS-WGL-') ? existingAcc.id : generateGuideId(),
           role: 'guide',
-          name: fullName,
+          name: existingAcc?.name || fullName,
           email: userEmail,
           specialty: 'Heritage Guide',
-          location: 'Warangal & Hanamkonda',
+          location: existingAcc?.city || 'Warangal & Hanamkonda',
           languages: ['Telugu', 'English'],
           tags: ['Heritage Guide', 'Warangal Fort'],
           price: 800,
@@ -96,11 +100,11 @@ export default function Login({ onLogin }) {
         return;
       }
 
-      const existingAcc = await fetchAccountByEmail(userEmail);
+      // Reuse existing traveler account or create once
       const travelerObj = {
         id: existingAcc?.id || `TRV-${Date.now().toString().slice(-4)}`,
         role: 'traveler',
-        name: fullName,
+        name: existingAcc?.name || fullName,
         email: userEmail,
         city: existingAcc?.city || 'Warangal, Telangana',
         provider: 'google',
@@ -134,8 +138,9 @@ export default function Login({ onLogin }) {
     } catch (err) {
       setLoadingGoogle(false);
       setError(
-        err?.message ||
-          'Google Sign-In is not enabled yet in Supabase Authentication → Providers.'
+        err?.message?.includes('not enabled')
+          ? 'Google Sign-In is still disabled in Supabase. Enable Google under Authentication → Providers first.'
+          : err?.message || 'Unable to start Google Sign-In.'
       );
     }
   };
@@ -150,33 +155,60 @@ export default function Login({ onLogin }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    setSubmitting(true);
 
-    if (role === 'traveler') {
-      const cleanEmail = email.trim().toLowerCase();
-      const existing = await fetchAccountByEmail(cleanEmail);
+    try {
+      if (role === 'traveler') {
+        const cleanEmail = email.trim().toLowerCase();
+        const existing = await fetchAccountByEmail(cleanEmail);
 
-      if (mode === 'signin') {
-        if (existing && existing.password && existing.password !== password) {
-          setError('Incorrect password for this account.');
+        if (mode === 'signin') {
+          if (!existing) {
+            setError('No account found with this email. Click "Sign Up" to create your account first.');
+            setSubmitting(false);
+            return;
+          }
+          if (existing.role === 'guide') {
+            setError('This email is registered as a Local Guide. Switch to the Local Guide tab above.');
+            setSubmitting(false);
+            return;
+          }
+          if (existing.password && existing.password !== password) {
+            setError('Incorrect password. Please try again.');
+            setSubmitting(false);
+            return;
+          }
+          await saveAccountToCloud(existing);
+          onLogin(existing);
+          navigate('/');
           return;
         }
-        const displayName =
-          existing?.name ||
-          name.trim() ||
-          cleanEmail
-            .split('@')[0]
-            .replace(/[._]/g, ' ')
-            .split(' ')
-            .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-            .join(' ');
+
+        // Traveler Sign Up — block duplicate emails
+        if (existing) {
+          setError('An account with this email already exists. Click "Sign In" instead.');
+          setSubmitting(false);
+          return;
+        }
+        if (password.length < 6) {
+          setError('Please choose a password with at least 6 characters.');
+          setSubmitting(false);
+          return;
+        }
+
+        const formattedName = name
+          .trim()
+          .split(/\s+/)
+          .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+          .join(' ');
 
         const travelerObj = {
-          id: existing?.id || `TRV-${Date.now().toString().slice(-4)}`,
+          id: `TRV-${Date.now().toString().slice(-4)}`,
           role: 'traveler',
-          name: displayName,
+          name: formattedName,
           email: cleanEmail,
-          password: existing?.password || password,
-          city: existing?.city || 'Warangal, Telangana',
+          password,
+          city: 'Warangal, Telangana',
           provider: 'email',
         };
         await saveAccountToCloud(travelerObj);
@@ -185,81 +217,87 @@ export default function Login({ onLogin }) {
         return;
       }
 
-      // Traveler Register
-      const formattedName = name
-        .trim()
-        .split(' ')
-        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-        .join(' ');
-      const travelerObj = {
-        id: existing?.id || `TRV-${Date.now().toString().slice(-4)}`,
-        role: 'traveler',
-        name: formattedName,
-        email: cleanEmail,
-        password,
-        city: 'Warangal, Telangana',
-        provider: 'email',
-      };
-      await saveAccountToCloud(travelerObj);
-      onLogin(travelerObj);
-      navigate('/');
-      return;
-    }
+      // GUIDE SIGN IN
+      if (mode === 'signin') {
+        await syncGuidesFromCloud();
+        const cleanId = guideIdInput.trim();
+        const existing = getAllGuides().find(
+          (g) =>
+            g.id.toUpperCase() === cleanId.toUpperCase() ||
+            g.email.toLowerCase() === cleanId.toLowerCase()
+        );
+        if (!existing) {
+          setError('Guide ID or Email not found. Check your ID or click "Register" to create a guide account.');
+          setSubmitting(false);
+          return;
+        }
+        const cloudAcc = await fetchAccountByEmail(existing.email);
+        if (cloudAcc?.password && cloudAcc.password !== password) {
+          setError('Incorrect guide password. Please try again.');
+          setSubmitting(false);
+          return;
+        }
+        const guideSession = { ...existing, role: 'guide' };
+        await saveAccountToCloud({ ...guideSession, password: cloudAcc?.password || password });
+        onLogin(guideSession);
+        navigate('/profile');
+        return;
+      }
 
-    // Guide Sign In
-    if (mode === 'signin') {
+      // GUIDE REGISTRATION — block duplicate email or duplicate guide profile
       await syncGuidesFromCloud();
-      const cleanId = guideIdInput.trim();
-      const existing = getAllGuides().find(
-        (g) =>
-          g.id.toUpperCase() === cleanId.toUpperCase() ||
-          g.email.toLowerCase() === cleanId.toLowerCase()
+      const cleanGuideEmail = email.trim().toLowerCase();
+      const dupGuide = getAllGuides().find(
+        (g) => g.email?.trim().toLowerCase() === cleanGuideEmail
       );
-      if (!existing) {
-        setError('Invalid Guide ID or Email. Please check your credentials or register as a new guide.');
+      const dupAccount = await fetchAccountByEmail(cleanGuideEmail);
+
+      if (dupGuide || dupAccount) {
+        setError(
+          `This email is already registered${dupGuide ? ` under Guide ID ${dupGuide.id}` : ''}. Please sign in instead.`
+        );
+        setSubmitting(false);
         return;
       }
-      const cloudAcc = await fetchAccountByEmail(existing.email);
-      if (cloudAcc?.password && cloudAcc.password !== password) {
-        setError('Incorrect guide password.');
+      if (password.length < 6) {
+        setError('Please choose a password with at least 6 characters.');
+        setSubmitting(false);
         return;
       }
-      const guideSession = { ...existing, role: 'guide' };
-      await saveAccountToCloud({ ...guideSession, password: cloudAcc?.password || password });
-      onLogin(guideSession);
+
+      const newId = generateGuideId();
+      const guideObj = {
+        id: newId,
+        role: 'guide',
+        name: name.trim(),
+        email: cleanGuideEmail,
+        password,
+        specialty,
+        location: location.trim() || 'Warangal & Hanamkonda',
+        languages: languages
+          .split(',')
+          .map((l) => l.trim())
+          .filter(Boolean),
+        tags: [specialty, 'Warangal Fort', 'Thousand Pillar Temple'],
+        price: Number(price) || 800,
+        rating: '5.0',
+        reviews: 1,
+        experience: 'Verified Local',
+        verified: true,
+        avatar:
+          'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80',
+        bio,
+      };
+
+      await registerOrUpdateGuide(guideObj);
+      await saveAccountToCloud(guideObj);
+      onLogin(guideObj);
       navigate('/profile');
-      return;
+    } catch (err) {
+      setError(err?.message || 'Authentication error. Please try again.');
+    } finally {
+      setSubmitting(false);
     }
-
-    // Guide Registration
-    const newId = generateGuideId();
-    const guideObj = {
-      id: newId,
-      role: 'guide',
-      name: name.trim(),
-      email: email.trim().toLowerCase(),
-      password,
-      specialty,
-      location: location.trim() || 'Warangal & Hanamkonda',
-      languages: languages
-        .split(',')
-        .map((l) => l.trim())
-        .filter(Boolean),
-      tags: [specialty, 'Warangal Fort', 'Thousand Pillar Temple'],
-      price: Number(price) || 800,
-      rating: '5.0',
-      reviews: 1,
-      experience: 'Verified Local',
-      verified: true,
-      avatar:
-        'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80',
-      bio,
-    };
-
-    await registerOrUpdateGuide(guideObj);
-    await saveAccountToCloud(guideObj);
-    onLogin(guideObj);
-    navigate('/profile');
   };
 
   return (
@@ -295,7 +333,7 @@ export default function Login({ onLogin }) {
           <div className="relative z-10 space-y-2.5 pt-6 border-t border-white/15 text-xs text-white/85">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#DDAA62] shrink-0" />
-              <span>Cloud-Synced Accounts Across Devices</span>
+              <span>Unique Cloud-Stored Accounts (No Duplicates)</span>
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-[#DDAA62] shrink-0" />
@@ -340,7 +378,7 @@ export default function Login({ onLogin }) {
             type="button"
             onClick={handleGoogleClick}
             disabled={loadingGoogle}
-            className="w-full bg-white hover:bg-[#F6F4EE] text-[#123D35] border border-[#123D35]/20 text-xs font-extrabold py-3 px-4 rounded-xl flex items-center justify-center gap-2.5 transition shadow-2xs cursor-pointer"
+            className="w-full bg-white hover:bg-[#F6F4EE] text-[#123D35] border border-[#123D35]/20 text-xs font-extrabold py-3 px-4 rounded-xl flex items-center justify-center gap-2.5 transition shadow-2xs cursor-pointer disabled:opacity-60"
           >
             <svg className="w-4 h-4" viewBox="0 0 24 24">
               <path
@@ -362,7 +400,7 @@ export default function Login({ onLogin }) {
             </svg>
             <span>
               {loadingGoogle
-                ? 'Connecting to Google...'
+                ? 'Redirecting to Google...'
                 : `Continue with Google (${role === 'guide' ? 'Guide' : 'Traveler'})`}
             </span>
           </button>
@@ -376,17 +414,15 @@ export default function Login({ onLogin }) {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-lg font-extrabold text-[#123D35]">
-                {role === 'traveler'
-                  ? mode === 'signin'
-                    ? 'Traveler Sign In'
-                    : 'Create Traveler Account'
-                  : mode === 'signin'
-                  ? 'Guide Partner Sign In'
-                  : 'Register as Local Guide'}
-              </h2>
-            </div>
+            <h2 className="text-lg font-extrabold text-[#123D35]">
+              {role === 'traveler'
+                ? mode === 'signin'
+                  ? 'Traveler Sign In'
+                  : 'Create Traveler Account'
+                : mode === 'signin'
+                ? 'Guide Partner Sign In'
+                : 'Register as Local Guide'}
+            </h2>
 
             <div className="flex items-center gap-1 bg-[#F6F4EE] p-1 rounded-xl text-xs">
               <button
@@ -629,18 +665,25 @@ export default function Login({ onLogin }) {
 
           <button
             type="submit"
-            className="w-full bg-[#123D35] hover:bg-[#0B2621] text-[#F6F4EE] text-xs font-extrabold py-3.5 px-5 rounded-xl flex items-center justify-center gap-2 transition shadow-md cursor-pointer"
+            disabled={submitting}
+            className="w-full bg-[#123D35] hover:bg-[#0B2621] text-[#F6F4EE] text-xs font-extrabold py-3.5 px-5 rounded-xl flex items-center justify-center gap-2 transition shadow-md cursor-pointer disabled:opacity-60"
           >
-            <span>
-              {role === 'traveler'
-                ? mode === 'signin'
-                  ? 'Sign In to TravelSphere'
-                  : 'Create Traveler Account'
-                : mode === 'signin'
-                ? 'Sign In to Guide Workspace'
-                : 'Generate Guide ID & Register'}
-            </span>
-            <ArrowRight className="w-4 h-4 text-[#DDAA62]" />
+            {submitting ? (
+              <Loader2 className="w-4 h-4 animate-spin text-[#DDAA62]" />
+            ) : (
+              <>
+                <span>
+                  {role === 'traveler'
+                    ? mode === 'signin'
+                      ? 'Sign In to TravelSphere'
+                      : 'Create Traveler Account'
+                    : mode === 'signin'
+                    ? 'Sign In to Guide Workspace'
+                    : 'Generate Guide ID & Register'}
+                </span>
+                <ArrowRight className="w-4 h-4 text-[#DDAA62]" />
+              </>
+            )}
           </button>
         </form>
       </div>
