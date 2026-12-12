@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Calendar,
@@ -21,11 +21,12 @@ import {
 import { DESTINATIONS } from '../data/destinations';
 
 const STARTING_HUBS = [
-  { id: 'kazipet', label: 'Kazipet Junction (Rly)', lat: 17.9784, lng: 79.5122 },
+  { id: 'kazipet', label: 'Kazipet Junction', lat: 17.9784, lng: 79.5122 },
   { id: 'warangal-rly', label: 'Warangal Railway Station', lat: 17.9689, lng: 79.6052 },
   { id: 'hanamkonda', label: 'Hanamkonda Bus Stand', lat: 18.0067, lng: 79.5563 },
-  { id: 'nitw', label: 'NIT Warangal Campus', lat: 17.9835, lng: 79.5308 },
-  { id: 'mulugu', label: 'Mulugu Town Center', lat: 18.1924, lng: 79.9434 },
+  { id: 'nitw', label: 'NIT Warangal', lat: 17.9835, lng: 79.5308 },
+  { id: 'subedari', label: 'Subedari / Hunter Road', lat: 17.9972, lng: 79.5518 },
+  { id: 'mulugu', label: 'Mulugu Town', lat: 18.1924, lng: 79.9434 },
 ];
 
 const QUICK_CIRCUITS = [
@@ -41,7 +42,7 @@ const QUICK_CIRCUITS = [
   },
   {
     id: 'family-nature',
-    label: 'Family & Nature Trail',
+    label: 'Family & Nature Day',
     ids: [
       'kakatiya-zoological-park',
       'waddepally-lake',
@@ -59,11 +60,16 @@ const QUICK_CIRCUITS = [
   },
 ];
 
+// Strict max passenger rules:
+// Bike: max 1 person (>1 disabled)
+// Auto: max 3 people (>3 disabled)
+// Cab: max 6 people (>6 disabled)
+// Tempo/SUV: 7 to 12 people
 const TRANSPORT_MODES = [
-  { id: 'bike', label: 'Bike', capacity: 2, ratePerKm: 5, minFare: 80, unitName: 'Bike' },
-  { id: 'auto', label: 'Auto', capacity: 3, ratePerKm: 13, minFare: 120, unitName: 'Auto' },
-  { id: 'cab', label: 'Sedan', capacity: 4, ratePerKm: 18, minFare: 250, unitName: 'Cab' },
-  { id: 'suv', label: '7-Seater SUV', capacity: 7, ratePerKm: 26, minFare: 400, unitName: 'SUV' },
+  { id: 'bike', label: 'Bike', maxPeople: 1, ratePerKm: 6, minFare: 80, hint: 'Solo (1 person)' },
+  { id: 'auto', label: 'Auto', maxPeople: 3, ratePerKm: 13, minFare: 120, hint: 'Up to 3 people' },
+  { id: 'cab', label: 'Cab', maxPeople: 6, ratePerKm: 20, minFare: 260, hint: 'Up to 6 people' },
+  { id: 'tempo', label: 'Tempo', maxPeople: 12, ratePerKm: 30, minFare: 450, hint: '7–12 people' },
 ];
 
 function haversineKm(lat1, lon1, lat2, lon2) {
@@ -112,6 +118,15 @@ export default function Planner({ tripIds, setTripIds }) {
   const [customGps, setCustomGps] = useState(null);
   const [gpsStatus, setGpsStatus] = useState('');
 
+  // Automatically upgrade vehicle if current selection exceeds maxPeople for group size
+  useEffect(() => {
+    const current = TRANSPORT_MODES.find((m) => m.id === transport);
+    if (!current || travelers > current.maxPeople) {
+      const nextValid = TRANSPORT_MODES.find((m) => travelers <= m.maxPeople);
+      if (nextValid) setTransport(nextValid.id);
+    }
+  }, [travelers, transport]);
+
   const stops = useMemo(
     () => tripIds.map((id) => DESTINATIONS.find((d) => d.id === id)).filter(Boolean),
     [tripIds]
@@ -122,7 +137,6 @@ export default function Planner({ tripIds, setTripIds }) {
     [tripIds]
   );
 
-  // Determine which Quick Circuit matches the exact current stops (null if customized)
   const activeCircuitId = useMemo(() => {
     const match = QUICK_CIRCUITS.find(
       (c) => c.ids.length === tripIds.length && c.ids.every((id, i) => id === tripIds[i])
@@ -137,7 +151,7 @@ export default function Planner({ tripIds, setTripIds }) {
 
   const handleUseMyLocation = () => {
     if (!('geolocation' in navigator)) {
-      setGpsStatus('GPS unavailable on this browser');
+      setGpsStatus('GPS unavailable');
       return;
     }
     setGpsStatus('Locating...');
@@ -145,7 +159,7 @@ export default function Planner({ tripIds, setTripIds }) {
       (pos) => {
         setCustomGps({
           id: 'gps',
-          label: `My Live Location (${pos.coords.latitude.toFixed(3)}, ${pos.coords.longitude.toFixed(3)})`,
+          label: `Live GPS (${pos.coords.latitude.toFixed(3)}, ${pos.coords.longitude.toFixed(3)})`,
           lat: pos.coords.latitude,
           lng: pos.coords.longitude,
         });
@@ -153,14 +167,14 @@ export default function Planner({ tripIds, setTripIds }) {
         setGpsStatus('');
       },
       () => {
-        setGpsStatus('Location permission denied');
+        setGpsStatus('GPS blocked');
         setTimeout(() => setGpsStatus(''), 2500);
       },
       { timeout: 6000 }
     );
   };
 
-  // Build day-by-day schedule + leg-by-leg distance
+  // Multi-day scheduler + leg-by-leg distance from selected origin
   const { scheduledStops, totalDays, totalKm } = useMemo(() => {
     if (stops.length === 0) {
       return { scheduledStops: [], totalDays: 0, totalKm: 0 };
@@ -170,8 +184,8 @@ export default function Planner({ tripIds, setTripIds }) {
     let prevLat = origin.lat;
     let prevLng = origin.lng;
     let currentDay = 1;
-    let currentClock = 8.5; // 8:30 AM start each day
-    const MAX_END_CLOCK = 19.5; // 7:30 PM wrap-up per day
+    let currentClock = 8.5; // 8:30 AM start
+    const MAX_END_CLOCK = 19.5; // 7:30 PM end
 
     const items = stops.map((stop, idx) => {
       const legKm =
@@ -185,19 +199,18 @@ export default function Planner({ tripIds, setTripIds }) {
       if (idx > 0 && currentClock + driveHours + visitHours > MAX_END_CLOCK) {
         currentDay += 1;
         currentClock = 8.5;
-        // Return-to-hub & next-morning departure distance adjustment
-        const hubLegKm =
+        const nextDayLeg =
           stop.lat && stop.lng
             ? Math.max(2, Math.round(haversineKm(origin.lat, origin.lng, stop.lat, stop.lng) * 1.25))
             : 5;
-        distSum += hubLegKm;
+        distSum += nextDayLeg;
       } else {
         currentClock += driveHours;
       }
 
       const startTimeStr = formatClock(currentClock);
       const endTimeStr = formatClock(currentClock + visitHours);
-      currentClock += visitHours + 0.25; // 15-min buffer
+      currentClock += visitHours + 0.25;
 
       if (stop.lat && stop.lng) {
         prevLat = stop.lat;
@@ -212,7 +225,7 @@ export default function Planner({ tripIds, setTripIds }) {
       };
     });
 
-    // Return trip to starting hub
+    // Return leg back to user's starting point
     distSum += Math.max(2, Math.round(haversineKm(prevLat, prevLng, origin.lat, origin.lng) * 1.25));
 
     return {
@@ -222,12 +235,9 @@ export default function Planner({ tripIds, setTripIds }) {
     };
   }, [stops, origin]);
 
-  // Realistic vehicle count & fare math based on passenger seating capacity
   const modeSpec = TRANSPORT_MODES.find((m) => m.id === transport) || TRANSPORT_MODES[1];
-  const vehiclesNeeded = stops.length === 0 ? 0 : Math.ceil(travelers / modeSpec.capacity);
-  const singleVehicleFare =
+  const transportCost =
     stops.length === 0 ? 0 : Math.max(modeSpec.minFare, Math.round(totalKm * modeSpec.ratePerKm));
-  const transportCost = singleVehicleFare * vehiclesNeeded;
 
   const perPersonTicketSum = stops.reduce((acc, s) => acc + parseEntryFee(s.entryFee), 0);
   const ticketsTotal = perPersonTicketSum * travelers;
@@ -235,7 +245,6 @@ export default function Planner({ tripIds, setTripIds }) {
   const grandTotal = transportCost + ticketsTotal + guideCost;
   const perPersonSplit = Math.round(grandTotal / Math.max(1, travelers));
 
-  // Build full multi-stop Google Maps route URL
   const fullRouteMapUrl = useMemo(() => {
     if (stops.length === 0) return '#';
     const originCoord = `${origin.lat},${origin.lng}`;
@@ -276,7 +285,7 @@ export default function Planner({ tripIds, setTripIds }) {
                 : 'Your Warangal & Hanamkonda Itinerary'}
             </h1>
             <p className="text-xs sm:text-sm text-white/75 mt-1">
-              Auto-schedules multi-day stops, calculates vehicle counts by group size, and estimates fares from your starting hub.
+              Sequence your stops, pick your starting point, and estimate realistic group fares live.
             </p>
           </div>
 
@@ -291,12 +300,14 @@ export default function Planner({ tripIds, setTripIds }) {
             </div>
             <div className="bg-white/10 px-4 py-3 rounded-2xl text-center">
               <span className="block text-2xl font-extrabold text-[#DDAA62]">{stops.length}</span>
-              <span className="text-[11px] uppercase tracking-wider text-white/80">Stops</span>
+              <span className="text-[11px] uppercase tracking-wider text-white/80">
+                Planned Stops
+              </span>
             </div>
           </div>
         </div>
 
-        {/* One-Tap Quick Circuits with Dynamic Active Highlight */}
+        {/* One-Tap Quick Circuits — Yellow Highlight Follows Active Circuit */}
         <div className="flex flex-wrap items-center gap-2 pt-2">
           <span className="text-xs font-semibold text-white/70 mr-1">Quick Circuits:</span>
           {QUICK_CIRCUITS.map((circuit) => {
@@ -341,7 +352,7 @@ export default function Planner({ tripIds, setTripIds }) {
                   Smart Trip Budget & Fare Estimator
                 </h2>
                 <p className="text-xs text-[#123D35]/65">
-                  ~{totalKm} km round-trip starting from <strong>{origin.label}</strong>
+                  Estimated ~{totalKm} km round-trip circuit from <strong>{origin.label}</strong>
                 </p>
               </div>
             </div>
@@ -354,11 +365,11 @@ export default function Planner({ tripIds, setTripIds }) {
             </div>
           </div>
 
-          {/* Starting Point Selector + Live GPS */}
+          {/* Starting Location Picker ("Where are you starting from?") */}
           <div className="bg-[#F6F4EE] p-3.5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-xs font-extrabold text-[#123D35]">
               <MapPin className="w-4 h-4 text-[#DDAA62] shrink-0" />
-              <span>Starting Point:</span>
+              <span>Where are you starting from?</span>
             </div>
             <div className="flex flex-wrap items-center gap-2 flex-1 sm:justify-end">
               <select
@@ -379,12 +390,12 @@ export default function Planner({ tripIds, setTripIds }) {
                 className="bg-[#123D35] text-[#F6F4EE] text-xs font-bold px-3 py-2 rounded-xl inline-flex items-center gap-1.5 hover:bg-[#0B2621] transition cursor-pointer"
               >
                 <LocateFixed className="w-3.5 h-3.5 text-[#DDAA62]" />
-                <span>{gpsStatus || 'Use Live GPS'}</span>
+                <span>{gpsStatus || 'My Live Location'}</span>
               </button>
             </div>
           </div>
 
-          {/* Group Size, Vehicle Type & Guide Toggle */}
+          {/* Group Size, Vehicle Capacity Rules & Guide Toggle */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* Travelers Counter */}
             <div className="bg-[#F6F4EE] p-4 rounded-2xl flex items-center justify-between">
@@ -394,8 +405,7 @@ export default function Planner({ tripIds, setTripIds }) {
                   <span>Group Size</span>
                 </div>
                 <span className="text-[11px] text-[#123D35]/65 block mt-0.5">
-                  Requires {vehiclesNeeded} {modeSpec.unitName}
-                  {vehiclesNeeded > 1 ? 's' : ''} (max {modeSpec.capacity}/ride)
+                  {modeSpec.label} ({modeSpec.hint})
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -411,7 +421,7 @@ export default function Planner({ tripIds, setTripIds }) {
                 </span>
                 <button
                   type="button"
-                  onClick={() => setTravelers(Math.min(14, travelers + 1))}
+                  onClick={() => setTravelers(Math.min(12, travelers + 1))}
                   className="w-7 h-7 rounded-lg bg-white text-[#123D35] font-extrabold border border-[#123D35]/15 cursor-pointer"
                 >
                   +
@@ -419,36 +429,41 @@ export default function Planner({ tripIds, setTripIds }) {
               </div>
             </div>
 
-            {/* Transport Mode */}
+            {/* Ride Selector with Automatic Disabling Based on Group Size */}
             <div className="bg-[#F6F4EE] p-4 rounded-2xl flex flex-col justify-between gap-2">
               <div className="flex items-center justify-between text-xs font-extrabold text-[#123D35]">
                 <span className="flex items-center gap-1.5">
                   <Car className="w-4 h-4 text-[#DDAA62]" />
-                  <span>Ride Mode</span>
+                  <span>Ride</span>
                 </span>
-                <span className="text-[11px] text-[#123D35]/65">
-                  ₹{modeSpec.ratePerKm}/km each
-                </span>
+                <span className="text-[11px] text-[#123D35]/65">₹{modeSpec.ratePerKm}/km</span>
               </div>
               <div className="grid grid-cols-4 gap-1 bg-white p-1 rounded-xl border border-[#123D35]/10">
-                {TRANSPORT_MODES.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setTransport(m.id)}
-                    className={`py-1.5 rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
-                      transport === m.id
-                        ? 'bg-[#123D35] text-white'
-                        : 'text-[#123D35]/70 hover:text-[#123D35]'
-                    }`}
-                  >
-                    {m.label}
-                  </button>
-                ))}
+                {TRANSPORT_MODES.map((m) => {
+                  const disabled = travelers > m.maxPeople;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => setTransport(m.id)}
+                      title={disabled ? `Disabled: max ${m.maxPeople} person(s)` : m.hint}
+                      className={`py-1.5 rounded-lg text-[11px] font-extrabold transition ${
+                        disabled
+                          ? 'opacity-35 cursor-not-allowed line-through text-[#123D35]/40'
+                          : transport === m.id
+                          ? 'bg-[#123D35] text-white cursor-pointer'
+                          : 'text-[#123D35]/75 hover:text-[#123D35] cursor-pointer'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            {/* Optional Local Guide Toggle (Scales by Total Days) */}
+            {/* Optional Local Guide Toggle (Scales by Days) */}
             <button
               type="button"
               onClick={() => setIncludeGuide(!includeGuide)}
@@ -477,18 +492,15 @@ export default function Planner({ tripIds, setTripIds }) {
             </button>
           </div>
 
-          {/* Cost Breakdown Strip + Action Links */}
+          {/* Cost Breakdown Strip */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1 text-xs">
             <div className="bg-[#F6F4EE]/70 px-3.5 py-2.5 rounded-xl">
-              <span className="text-[#123D35]/60 block">
-                Entry Tickets ({travelers}×)
-              </span>
+              <span className="text-[#123D35]/60 block">Entry Tickets ({travelers}×)</span>
               <strong className="text-[#123D35] text-sm">₹{ticketsTotal}</strong>
             </div>
             <div className="bg-[#F6F4EE]/70 px-3.5 py-2.5 rounded-xl">
               <span className="text-[#123D35]/60 block">
-                {vehiclesNeeded} {modeSpec.unitName}
-                {vehiclesNeeded > 1 ? 's' : ''} ({totalKm} km)
+                Est. {modeSpec.label.toUpperCase()} Fare ({totalKm} km)
               </span>
               <strong className="text-[#123D35] text-sm">₹{transportCost}</strong>
             </div>
@@ -512,7 +524,7 @@ export default function Planner({ tripIds, setTripIds }) {
               className="text-xs font-extrabold text-[#123D35] hover:underline inline-flex items-center gap-1.5"
             >
               <ExternalLink className="w-3.5 h-3.5 text-[#DDAA62]" />
-              Open Complete {stops.length}-Stop Route in Google Maps
+              Open Full Route from {origin.label} in Google Maps
             </a>
 
             {includeGuide && (
