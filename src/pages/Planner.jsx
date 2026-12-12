@@ -521,9 +521,9 @@ export default function Planner({ tripIds, setTripIds }) {
               href={fullRouteMapUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs font-extrabold text-[#123D35] hover:underline inline-flex items-center gap-1.5"
+              className="bg-[#DDAA62] hover:bg-[#c9964e] text-[#123D35] text-xs sm:text-sm font-extrabold px-5 py-3 rounded-2xl shadow-md hover:shadow-lg transition-all inline-flex items-center gap-2"
             >
-              <ExternalLink className="w-3.5 h-3.5 text-[#DDAA62]" />
+              <Navigation className="w-4 h-4 text-[#123D35]" />
               Open Full Route from {origin.label} in Google Maps
             </a>
 
