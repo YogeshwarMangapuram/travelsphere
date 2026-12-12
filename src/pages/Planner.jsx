@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Calendar,
@@ -14,8 +14,57 @@ import {
   Car,
   Users,
   ShieldCheck,
+  LocateFixed,
+  ExternalLink,
+  RotateCcw,
 } from 'lucide-react';
 import { DESTINATIONS } from '../data/destinations';
+
+const STARTING_HUBS = [
+  { id: 'kazipet', label: 'Kazipet Junction (Rly)', lat: 17.9784, lng: 79.5122 },
+  { id: 'warangal-rly', label: 'Warangal Railway Station', lat: 17.9689, lng: 79.6052 },
+  { id: 'hanamkonda', label: 'Hanamkonda Bus Stand', lat: 18.0067, lng: 79.5563 },
+  { id: 'nitw', label: 'NIT Warangal Campus', lat: 17.9835, lng: 79.5308 },
+  { id: 'mulugu', label: 'Mulugu Town Center', lat: 18.1924, lng: 79.9434 },
+];
+
+const QUICK_CIRCUITS = [
+  {
+    id: 'classic-heritage',
+    label: 'Classic Heritage Trail',
+    ids: [
+      'thousand-pillar-temple',
+      'bhadrakali-temple',
+      'warangal-fort',
+      'waddepally-lake',
+    ],
+  },
+  {
+    id: 'family-nature',
+    label: 'Family & Nature Trail',
+    ids: [
+      'kakatiya-zoological-park',
+      'waddepally-lake',
+      'kakatiya-musical-garden',
+    ],
+  },
+  {
+    id: 'ramappa-mulugu',
+    label: 'UNESCO Ramappa & Mulugu Loop',
+    ids: [
+      'ramappa-temple',
+      'laknavaram-lake',
+      'kota-gullu-ghanpur',
+    ],
+  },
+];
+
+const TRANSPORT_MODES = [
+  { id: 'bike', label: 'Bike', capacity: 2, ratePerKm: 5, minFare: 80, unitName: 'Bike' },
+  { id: 'auto', label: 'Auto', capacity: 3, ratePerKm: 13, minFare: 120, unitName: 'Auto' },
+  { id: 'cab', label: 'Sedan', capacity: 4, ratePerKm: 18, minFare: 250, unitName: 'Cab' },
+  { id: 'suv', label: '7-Seater SUV', capacity: 7, ratePerKm: 26, minFare: 400, unitName: 'SUV' },
+];
 
 function haversineKm(lat1, lon1, lat2, lon2) {
   const R = 6371;
@@ -35,41 +84,170 @@ function parseEntryFee(feeText) {
   return match ? Number(match[1]) : 0;
 }
 
+function parseDurationHours(durationText) {
+  if (!durationText) return 1.5;
+  const nums = [...String(durationText).matchAll(/(\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
+  if (nums.length === 0) return 1.5;
+  if (/min/i.test(durationText) && !/hr|hour/i.test(durationText)) {
+    return Math.max(0.5, nums[0] / 60);
+  }
+  if (nums.length >= 2) return (nums[0] + nums[1]) / 2;
+  return nums[0];
+}
+
+function formatClock(decimalHours) {
+  const totalMins = Math.round(decimalHours * 60);
+  const h24 = Math.floor(totalMins / 60) % 24;
+  const mins = totalMins % 60;
+  const period = h24 >= 12 ? 'PM' : 'AM';
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${String(h12).padStart(2, '0')}:${String(mins).padStart(2, '0')} ${period}`;
+}
+
 export default function Planner({ tripIds, setTripIds }) {
   const [travelers, setTravelers] = useState(2);
-  const [transport, setTransport] = useState('auto'); // 'auto' | 'cab' | 'bike'
+  const [transport, setTransport] = useState('auto');
   const [includeGuide, setIncludeGuide] = useState(false);
+  const [startHubId, setStartHubId] = useState('kazipet');
+  const [customGps, setCustomGps] = useState(null);
+  const [gpsStatus, setGpsStatus] = useState('');
 
-  const stops = tripIds
-    .map((id) => DESTINATIONS.find((d) => d.id === id))
-    .filter(Boolean);
+  const stops = useMemo(
+    () => tripIds.map((id) => DESTINATIONS.find((d) => d.id === id)).filter(Boolean),
+    [tripIds]
+  );
 
-  const available = DESTINATIONS.filter((d) => !tripIds.includes(d.id));
+  const available = useMemo(
+    () => DESTINATIONS.filter((d) => !tripIds.includes(d.id)),
+    [tripIds]
+  );
 
-  // Calculate total circuit distance starting & ending at Hanamkonda / Kazipet Hub (17.984, 79.531)
-  const totalKm = (() => {
-    if (stops.length === 0) return 0;
-    let dist = 0;
-    let prevLat = 17.984;
-    let prevLng = 79.531;
-    for (const s of stops) {
-      if (s.lat && s.lng) {
-        dist += haversineKm(prevLat, prevLng, s.lat, s.lng) * 1.25; // road winding factor
-        prevLat = s.lat;
-        prevLng = s.lng;
-      }
+  // Determine which Quick Circuit matches the exact current stops (null if customized)
+  const activeCircuitId = useMemo(() => {
+    const match = QUICK_CIRCUITS.find(
+      (c) => c.ids.length === tripIds.length && c.ids.every((id, i) => id === tripIds[i])
+    );
+    return match ? match.id : null;
+  }, [tripIds]);
+
+  const origin = useMemo(() => {
+    if (startHubId === 'gps' && customGps) return customGps;
+    return STARTING_HUBS.find((h) => h.id === startHubId) || STARTING_HUBS[0];
+  }, [startHubId, customGps]);
+
+  const handleUseMyLocation = () => {
+    if (!('geolocation' in navigator)) {
+      setGpsStatus('GPS unavailable on this browser');
+      return;
     }
-    dist += haversineKm(prevLat, prevLng, 17.984, 79.531) * 1.25;
-    return Math.max(4, Math.round(dist));
-  })();
+    setGpsStatus('Locating...');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setCustomGps({
+          id: 'gps',
+          label: `My Live Location (${pos.coords.latitude.toFixed(3)}, ${pos.coords.longitude.toFixed(3)})`,
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+        });
+        setStartHubId('gps');
+        setGpsStatus('');
+      },
+      () => {
+        setGpsStatus('Location permission denied');
+        setTimeout(() => setGpsStatus(''), 2500);
+      },
+      { timeout: 6000 }
+    );
+  };
 
-  const ratePerKm = transport === 'cab' ? 18 : transport === 'auto' ? 12 : 4;
-  const transportCost = stops.length === 0 ? 0 : Math.max(120, Math.round(totalKm * ratePerKm));
+  // Build day-by-day schedule + leg-by-leg distance
+  const { scheduledStops, totalDays, totalKm } = useMemo(() => {
+    if (stops.length === 0) {
+      return { scheduledStops: [], totalDays: 0, totalKm: 0 };
+    }
+
+    let distSum = 0;
+    let prevLat = origin.lat;
+    let prevLng = origin.lng;
+    let currentDay = 1;
+    let currentClock = 8.5; // 8:30 AM start each day
+    const MAX_END_CLOCK = 19.5; // 7:30 PM wrap-up per day
+
+    const items = stops.map((stop, idx) => {
+      const legKm =
+        stop.lat && stop.lng
+          ? Math.max(1, Math.round(haversineKm(prevLat, prevLng, stop.lat, stop.lng) * 1.25))
+          : 4;
+      distSum += legKm;
+      const driveHours = Math.max(0.2, legKm / 35);
+      const visitHours = parseDurationHours(stop.estimatedDuration);
+
+      if (idx > 0 && currentClock + driveHours + visitHours > MAX_END_CLOCK) {
+        currentDay += 1;
+        currentClock = 8.5;
+        // Return-to-hub & next-morning departure distance adjustment
+        const hubLegKm =
+          stop.lat && stop.lng
+            ? Math.max(2, Math.round(haversineKm(origin.lat, origin.lng, stop.lat, stop.lng) * 1.25))
+            : 5;
+        distSum += hubLegKm;
+      } else {
+        currentClock += driveHours;
+      }
+
+      const startTimeStr = formatClock(currentClock);
+      const endTimeStr = formatClock(currentClock + visitHours);
+      currentClock += visitHours + 0.25; // 15-min buffer
+
+      if (stop.lat && stop.lng) {
+        prevLat = stop.lat;
+        prevLng = stop.lng;
+      }
+
+      return {
+        ...stop,
+        day: currentDay,
+        legKm,
+        timeWindow: `${startTimeStr} – ${endTimeStr}`,
+      };
+    });
+
+    // Return trip to starting hub
+    distSum += Math.max(2, Math.round(haversineKm(prevLat, prevLng, origin.lat, origin.lng) * 1.25));
+
+    return {
+      scheduledStops: items,
+      totalDays: currentDay,
+      totalKm: Math.max(4, Math.round(distSum)),
+    };
+  }, [stops, origin]);
+
+  // Realistic vehicle count & fare math based on passenger seating capacity
+  const modeSpec = TRANSPORT_MODES.find((m) => m.id === transport) || TRANSPORT_MODES[1];
+  const vehiclesNeeded = stops.length === 0 ? 0 : Math.ceil(travelers / modeSpec.capacity);
+  const singleVehicleFare =
+    stops.length === 0 ? 0 : Math.max(modeSpec.minFare, Math.round(totalKm * modeSpec.ratePerKm));
+  const transportCost = singleVehicleFare * vehiclesNeeded;
+
   const perPersonTicketSum = stops.reduce((acc, s) => acc + parseEntryFee(s.entryFee), 0);
   const ticketsTotal = perPersonTicketSum * travelers;
-  const guideCost = includeGuide && stops.length > 0 ? 800 : 0;
+  const guideCost = includeGuide && stops.length > 0 ? 800 * Math.max(1, totalDays) : 0;
   const grandTotal = transportCost + ticketsTotal + guideCost;
   const perPersonSplit = Math.round(grandTotal / Math.max(1, travelers));
+
+  // Build full multi-stop Google Maps route URL
+  const fullRouteMapUrl = useMemo(() => {
+    if (stops.length === 0) return '#';
+    const originCoord = `${origin.lat},${origin.lng}`;
+    const lastStop = stops[stops.length - 1];
+    const destCoord = `${lastStop.lat},${lastStop.lng}`;
+    const waypoints = stops
+      .slice(0, -1)
+      .map((s) => `${s.lat},${s.lng}`)
+      .join('|');
+    const wpParam = waypoints ? `&waypoints=${encodeURIComponent(waypoints)}` : '';
+    return `https://www.google.com/maps/dir/?api=1&origin=${originCoord}&destination=${destCoord}${wpParam}`;
+  }, [stops, origin]);
 
   const moveStop = (index, dir) => {
     const next = [...tripIds];
@@ -83,15 +261,9 @@ export default function Planner({ tripIds, setTripIds }) {
     setTripIds(tripIds.filter((item) => item !== id));
   };
 
-  const applyPreset = (ids) => {
-    setTripIds(ids);
-  };
-
-  const timeSlots = ['08:30 AM', '10:30 AM', '03:30 PM', '05:30 PM', '07:00 PM', '08:00 PM'];
-
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 pb-28 space-y-6">
-      {/* Header + Presets */}
+      {/* Header + Dynamic Quick Circuits */}
       <section className="bg-[#123D35] text-[#F6F4EE] rounded-3xl p-6 sm:p-8 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
@@ -99,61 +271,60 @@ export default function Planner({ tripIds, setTripIds }) {
               Smart Route & Budget Builder
             </span>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-white mt-1">
-              Your Warangal & Hanamkonda Itinerary
+              {stops.length > 0
+                ? `${totalDays}-Day Warangal & Mulugu Itinerary`
+                : 'Your Warangal & Hanamkonda Itinerary'}
             </h1>
             <p className="text-xs sm:text-sm text-white/75 mt-1">
-              Sequence your stops, estimate auto/cab fares, and calculate per-person costs live.
+              Auto-schedules multi-day stops, calculates vehicle counts by group size, and estimates fares from your starting hub.
             </p>
           </div>
-          <div className="bg-white/10 px-4 py-3 rounded-2xl text-center shrink-0">
-            <span className="block text-2xl font-extrabold text-[#DDAA62]">{stops.length}</span>
-            <span className="text-[11px] uppercase tracking-wider text-white/80">Planned Stops</span>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="bg-white/10 px-4 py-3 rounded-2xl text-center">
+              <span className="block text-2xl font-extrabold text-[#DDAA62]">
+                {Math.max(1, totalDays)}
+              </span>
+              <span className="text-[11px] uppercase tracking-wider text-white/80">
+                {totalDays > 1 ? 'Days Needed' : 'Day Trip'}
+              </span>
+            </div>
+            <div className="bg-white/10 px-4 py-3 rounded-2xl text-center">
+              <span className="block text-2xl font-extrabold text-[#DDAA62]">{stops.length}</span>
+              <span className="text-[11px] uppercase tracking-wider text-white/80">Stops</span>
+            </div>
           </div>
         </div>
 
-        {/* One-Tap Presets */}
+        {/* One-Tap Quick Circuits with Dynamic Active Highlight */}
         <div className="flex flex-wrap items-center gap-2 pt-2">
           <span className="text-xs font-semibold text-white/70 mr-1">Quick Circuits:</span>
-          <button
-            type="button"
-            onClick={() =>
-              applyPreset([
-                'thousand-pillar-temple',
-                'bhadrakali-temple',
-                'warangal-fort',
-                'waddepally-lake',
-              ])
-            }
-            className="bg-[#DDAA62] text-[#123D35] text-xs font-extrabold px-3.5 py-1.5 rounded-full hover:opacity-90 transition cursor-pointer"
-          >
-            Classic 1-Day Heritage Trail
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              applyPreset([
-                'kakatiya-zoological-park',
-                'waddepally-lake',
-                'kakatiya-musical-garden',
-              ])
-            }
-            className="bg-white/15 text-white text-xs font-bold px-3.5 py-1.5 rounded-full hover:bg-white/25 transition cursor-pointer"
-          >
-            Family & Nature Day
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              applyPreset([
-                'ramappa-temple',
-                'laknavaram-lake',
-                'kota-gullu-ghanpur',
-              ])
-            }
-            className="bg-white/15 text-white text-xs font-bold px-3.5 py-1.5 rounded-full hover:bg-white/25 transition cursor-pointer"
-          >
-            UNESCO Ramappa & Mulugu Loop
-          </button>
+          {QUICK_CIRCUITS.map((circuit) => {
+            const isSelected = activeCircuitId === circuit.id;
+            return (
+              <button
+                key={circuit.id}
+                type="button"
+                onClick={() => setTripIds(circuit.ids)}
+                className={`text-xs px-3.5 py-1.5 rounded-full transition cursor-pointer ${
+                  isSelected
+                    ? 'bg-[#DDAA62] text-[#123D35] font-extrabold shadow-xs'
+                    : 'bg-white/15 text-white font-bold hover:bg-white/25'
+                }`}
+              >
+                {circuit.label}
+              </button>
+            );
+          })}
+          {stops.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setTripIds([])}
+              className="text-xs font-bold px-3 py-1.5 rounded-full bg-red-500/20 text-red-200 hover:bg-red-500/35 inline-flex items-center gap-1 transition cursor-pointer"
+            >
+              <RotateCcw className="w-3 h-3" /> Clear
+            </button>
+          )}
         </div>
       </section>
 
@@ -170,7 +341,7 @@ export default function Planner({ tripIds, setTripIds }) {
                   Smart Trip Budget & Fare Estimator
                 </h2>
                 <p className="text-xs text-[#123D35]/65">
-                  Estimated ~{totalKm} km round-trip circuit from Hanamkonda / Kazipet
+                  ~{totalKm} km round-trip starting from <strong>{origin.label}</strong>
                 </p>
               </div>
             </div>
@@ -183,12 +354,49 @@ export default function Planner({ tripIds, setTripIds }) {
             </div>
           </div>
 
+          {/* Starting Point Selector + Live GPS */}
+          <div className="bg-[#F6F4EE] p-3.5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs font-extrabold text-[#123D35]">
+              <MapPin className="w-4 h-4 text-[#DDAA62] shrink-0" />
+              <span>Starting Point:</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 flex-1 sm:justify-end">
+              <select
+                value={startHubId}
+                onChange={(e) => setStartHubId(e.target.value)}
+                className="bg-white border border-[#123D35]/15 rounded-xl px-3 py-2 text-xs font-bold text-[#123D35] focus:outline-none"
+              >
+                {STARTING_HUBS.map((hub) => (
+                  <option key={hub.id} value={hub.id}>
+                    {hub.label}
+                  </option>
+                ))}
+                {customGps && <option value="gps">{customGps.label}</option>}
+              </select>
+              <button
+                type="button"
+                onClick={handleUseMyLocation}
+                className="bg-[#123D35] text-[#F6F4EE] text-xs font-bold px-3 py-2 rounded-xl inline-flex items-center gap-1.5 hover:bg-[#0B2621] transition cursor-pointer"
+              >
+                <LocateFixed className="w-3.5 h-3.5 text-[#DDAA62]" />
+                <span>{gpsStatus || 'Use Live GPS'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Group Size, Vehicle Type & Guide Toggle */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* Travelers Counter */}
             <div className="bg-[#F6F4EE] p-4 rounded-2xl flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-extrabold text-[#123D35]">
-                <Users className="w-4 h-4 text-[#DDAA62]" />
-                <span>Group Size</span>
+              <div>
+                <div className="flex items-center gap-2 text-xs font-extrabold text-[#123D35]">
+                  <Users className="w-4 h-4 text-[#DDAA62]" />
+                  <span>Group Size</span>
+                </div>
+                <span className="text-[11px] text-[#123D35]/65 block mt-0.5">
+                  Requires {vehiclesNeeded} {modeSpec.unitName}
+                  {vehiclesNeeded > 1 ? 's' : ''} (max {modeSpec.capacity}/ride)
+                </span>
               </div>
               <div className="flex items-center gap-2">
                 <button
@@ -203,7 +411,7 @@ export default function Planner({ tripIds, setTripIds }) {
                 </span>
                 <button
                   type="button"
-                  onClick={() => setTravelers(Math.min(10, travelers + 1))}
+                  onClick={() => setTravelers(Math.min(14, travelers + 1))}
                   className="w-7 h-7 rounded-lg bg-white text-[#123D35] font-extrabold border border-[#123D35]/15 cursor-pointer"
                 >
                   +
@@ -212,25 +420,26 @@ export default function Planner({ tripIds, setTripIds }) {
             </div>
 
             {/* Transport Mode */}
-            <div className="bg-[#F6F4EE] p-4 rounded-2xl flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-xs font-extrabold text-[#123D35]">
-                <Car className="w-4 h-4 text-[#DDAA62]" />
-                <span>Ride</span>
+            <div className="bg-[#F6F4EE] p-4 rounded-2xl flex flex-col justify-between gap-2">
+              <div className="flex items-center justify-between text-xs font-extrabold text-[#123D35]">
+                <span className="flex items-center gap-1.5">
+                  <Car className="w-4 h-4 text-[#DDAA62]" />
+                  <span>Ride Mode</span>
+                </span>
+                <span className="text-[11px] text-[#123D35]/65">
+                  ₹{modeSpec.ratePerKm}/km each
+                </span>
               </div>
-              <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-[#123D35]/10">
-                {[
-                  { id: 'bike', label: 'Bike' },
-                  { id: 'auto', label: 'Auto' },
-                  { id: 'cab', label: 'Cab' },
-                ].map((m) => (
+              <div className="grid grid-cols-4 gap-1 bg-white p-1 rounded-xl border border-[#123D35]/10">
+                {TRANSPORT_MODES.map((m) => (
                   <button
                     key={m.id}
                     type="button"
                     onClick={() => setTransport(m.id)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
+                    className={`py-1.5 rounded-lg text-[11px] font-extrabold transition cursor-pointer ${
                       transport === m.id
                         ? 'bg-[#123D35] text-white'
-                        : 'text-[#123D35]/70'
+                        : 'text-[#123D35]/70 hover:text-[#123D35]'
                     }`}
                   >
                     {m.label}
@@ -239,38 +448,54 @@ export default function Planner({ tripIds, setTripIds }) {
               </div>
             </div>
 
-            {/* Optional Local Guide Toggle */}
+            {/* Optional Local Guide Toggle (Scales by Total Days) */}
             <button
               type="button"
               onClick={() => setIncludeGuide(!includeGuide)}
-              className={`p-4 rounded-2xl flex items-center justify-between border transition cursor-pointer ${
+              className={`p-4 rounded-2xl flex items-center justify-between border transition cursor-pointer text-left ${
                 includeGuide
                   ? 'bg-[#123D35] text-white border-[#123D35]'
                   : 'bg-[#F6F4EE] text-[#123D35] border-transparent'
               }`}
             >
-              <span className="flex items-center gap-2 text-xs font-extrabold">
-                <ShieldCheck className="w-4 h-4 text-[#DDAA62]" />
-                <span>Verified Local Guide</span>
-              </span>
-              <span className="text-xs font-bold">
-                {includeGuide ? '+ ₹800' : 'Optional'}
+              <div>
+                <span className="flex items-center gap-2 text-xs font-extrabold">
+                  <ShieldCheck className="w-4 h-4 text-[#DDAA62]" />
+                  <span>Verified Local Guide</span>
+                </span>
+                <span
+                  className={`text-[11px] block mt-0.5 ${
+                    includeGuide ? 'text-white/75' : 'text-[#123D35]/65'
+                  }`}
+                >
+                  ₹800/day × {Math.max(1, totalDays)} {totalDays > 1 ? 'days' : 'day'}
+                </span>
+              </div>
+              <span className="text-xs font-extrabold">
+                {includeGuide ? `+ ₹${800 * Math.max(1, totalDays)}` : 'Optional'}
               </span>
             </button>
           </div>
 
-          {/* Cost Breakdown Strip */}
+          {/* Cost Breakdown Strip + Action Links */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1 text-xs">
             <div className="bg-[#F6F4EE]/70 px-3.5 py-2.5 rounded-xl">
-              <span className="text-[#123D35]/60 block">Entry Tickets</span>
+              <span className="text-[#123D35]/60 block">
+                Entry Tickets ({travelers}×)
+              </span>
               <strong className="text-[#123D35] text-sm">₹{ticketsTotal}</strong>
             </div>
             <div className="bg-[#F6F4EE]/70 px-3.5 py-2.5 rounded-xl">
-              <span className="text-[#123D35]/60 block">Est. {transport.toUpperCase()} Fare</span>
+              <span className="text-[#123D35]/60 block">
+                {vehiclesNeeded} {modeSpec.unitName}
+                {vehiclesNeeded > 1 ? 's' : ''} ({totalKm} km)
+              </span>
               <strong className="text-[#123D35] text-sm">₹{transportCost}</strong>
             </div>
             <div className="bg-[#F6F4EE]/70 px-3.5 py-2.5 rounded-xl">
-              <span className="text-[#123D35]/60 block">Local Guide</span>
+              <span className="text-[#123D35]/60 block">
+                Local Guide ({Math.max(1, totalDays)}d)
+              </span>
               <strong className="text-[#123D35] text-sm">₹{guideCost}</strong>
             </div>
             <div className="bg-[#DDAA62]/25 px-3.5 py-2.5 rounded-xl">
@@ -278,12 +503,33 @@ export default function Planner({ tripIds, setTripIds }) {
               <strong className="text-[#123D35] text-sm font-extrabold">₹{grandTotal}</strong>
             </div>
           </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-[#123D35]/10">
+            <a
+              href={fullRouteMapUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs font-extrabold text-[#123D35] hover:underline inline-flex items-center gap-1.5"
+            >
+              <ExternalLink className="w-3.5 h-3.5 text-[#DDAA62]" />
+              Open Complete {stops.length}-Stop Route in Google Maps
+            </a>
+
+            {includeGuide && (
+              <Link
+                to="/guides"
+                className="bg-[#123D35] text-[#F6F4EE] text-xs font-extrabold px-4 py-2 rounded-xl hover:bg-[#0B2621] transition"
+              >
+                Book Verified Guide Now →
+              </Link>
+            )}
+          </div>
         </section>
       )}
 
-      {/* Ordered Timeline */}
+      {/* Day-by-Day Ordered Timeline */}
       <section className="space-y-3">
-        {stops.length === 0 ? (
+        {scheduledStops.length === 0 ? (
           <div className="bg-white rounded-3xl border border-[#123D35]/10 p-10 text-center space-y-3">
             <Calendar className="w-10 h-10 text-[#DDAA62] mx-auto" />
             <h2 className="text-lg font-extrabold text-[#123D35]">Your trip plan is empty</h2>
@@ -292,76 +538,100 @@ export default function Planner({ tripIds, setTripIds }) {
             </p>
           </div>
         ) : (
-          stops.map((stop, idx) => (
-            <div
-              key={stop.id}
-              className="bg-white rounded-2xl border border-[#123D35]/10 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs"
-            >
-              <div className="flex items-center gap-4">
-                <div className="w-11 h-11 rounded-2xl bg-[#123D35] text-[#DDAA62] font-extrabold flex flex-col items-center justify-center shrink-0">
-                  <span className="text-[10px] uppercase">Stop</span>
-                  <span className="text-sm leading-none">{idx + 1}</span>
-                </div>
-                <img
-                  src={stop.image}
-                  alt={stop.name}
-                  className="w-16 h-16 rounded-xl object-cover shrink-0 hidden sm:block"
-                />
-                <div>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#123D35] bg-[#DDAA62]/25 px-2.5 py-0.5 rounded-full">
-                    <Clock className="w-3 h-3" /> Suggested: {timeSlots[idx] || 'Flexible'} · {stop.estimatedDuration}
-                  </span>
-                  <Link
-                    to={`/destination/${stop.id}`}
-                    className="block text-base sm:text-lg font-extrabold text-[#123D35] hover:underline mt-1"
-                  >
-                    {stop.name}
-                  </Link>
-                  <span className="text-xs text-[#123D35]/65 flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-[#DDAA62]" /> {stop.locality} · Entry: {stop.entryFee || 'Free'}
-                  </span>
-                </div>
-              </div>
+          scheduledStops.map((stop, idx) => {
+            const showDayHeader = idx === 0 || scheduledStops[idx - 1].day !== stop.day;
+            return (
+              <div key={stop.id} className="space-y-2.5">
+                {showDayHeader && (
+                  <div className="flex items-center justify-between pt-2 px-1">
+                    <span className="bg-[#123D35] text-[#DDAA62] text-xs font-extrabold uppercase tracking-wider px-3.5 py-1.5 rounded-full">
+                      Day {stop.day} Schedule
+                    </span>
+                    <span className="text-xs font-semibold text-[#123D35]/60">
+                      Starts at 08:30 AM from {stop.day === 1 ? origin.label : 'Base Stay'}
+                    </span>
+                  </div>
+                )}
 
-              <div className="flex items-center gap-1.5 self-end sm:self-center">
-                <a
-                  href={`https://www.google.com/maps/dir/?api=1&destination=${stop.lat},${stop.lng}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="p-2 rounded-xl bg-[#F6F4EE] text-[#123D35] hover:bg-[#DDAA62] transition"
-                  title="Navigate to stop"
-                >
-                  <Navigation className="w-4 h-4" />
-                </a>
-                <button
-                  type="button"
-                  onClick={() => moveStop(idx, -1)}
-                  disabled={idx === 0}
-                  className="p-2 rounded-xl bg-[#F6F4EE] text-[#123D35] disabled:opacity-30"
-                  title="Move Earlier"
-                >
-                  <ArrowUp className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => moveStop(idx, 1)}
-                  disabled={idx === stops.length - 1}
-                  className="p-2 rounded-xl bg-[#F6F4EE] text-[#123D35] disabled:opacity-30"
-                  title="Move Later"
-                >
-                  <ArrowDown className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => removeStop(stop.id)}
-                  className="p-2 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 transition"
-                  title="Remove Stop"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                <div className="bg-white rounded-2xl border border-[#123D35]/10 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+                  <div className="flex items-center gap-4">
+                    <div className="w-11 h-11 rounded-2xl bg-[#123D35] text-[#DDAA62] font-extrabold flex flex-col items-center justify-center shrink-0">
+                      <span className="text-[10px] uppercase">Stop</span>
+                      <span className="text-sm leading-none">{idx + 1}</span>
+                    </div>
+                    <img
+                      src={stop.image}
+                      alt={stop.name}
+                      onError={(e) => {
+                        if (stop.fallbackImage && e.currentTarget.src !== stop.fallbackImage) {
+                          e.currentTarget.src = stop.fallbackImage;
+                        }
+                      }}
+                      className="w-16 h-16 rounded-xl object-cover shrink-0 hidden sm:block"
+                    />
+                    <div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#123D35] bg-[#DDAA62]/25 px-2.5 py-0.5 rounded-full">
+                          <Clock className="w-3 h-3" /> {stop.timeWindow} ({stop.estimatedDuration})
+                        </span>
+                        <span className="text-[11px] font-semibold text-[#123D35]/60 bg-[#F6F4EE] px-2 py-0.5 rounded-full">
+                          +{stop.legKm} km drive
+                        </span>
+                      </div>
+                      <Link
+                        to={`/destination/${stop.id}`}
+                        className="block text-base sm:text-lg font-extrabold text-[#123D35] hover:underline mt-1"
+                      >
+                        {stop.name}
+                      </Link>
+                      <span className="text-xs text-[#123D35]/65 flex items-center gap-1">
+                        <MapPin className="w-3.5 h-3.5 text-[#DDAA62]" /> {stop.locality} · Entry:{' '}
+                        {stop.entryFee || 'Free'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 self-end sm:self-center">
+                    <a
+                      href={`https://www.google.com/maps/dir/?api=1&destination=${stop.lat},${stop.lng}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="p-2 rounded-xl bg-[#F6F4EE] text-[#123D35] hover:bg-[#DDAA62] transition"
+                      title="Navigate to stop"
+                    >
+                      <Navigation className="w-4 h-4" />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => moveStop(idx, -1)}
+                      disabled={idx === 0}
+                      className="p-2 rounded-xl bg-[#F6F4EE] text-[#123D35] disabled:opacity-30 cursor-pointer"
+                      title="Move Earlier"
+                    >
+                      <ArrowUp className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moveStop(idx, 1)}
+                      disabled={idx === scheduledStops.length - 1}
+                      className="p-2 rounded-xl bg-[#F6F4EE] text-[#123D35] disabled:opacity-30 cursor-pointer"
+                      title="Move Later"
+                    >
+                      <ArrowDown className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeStop(stop.id)}
+                      className="p-2 rounded-xl bg-red-50 text-red-600 hover:bg-red-100 transition cursor-pointer"
+                      title="Remove Stop"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
               </div>
-            </div>
-          ))
+            );
+          })
         )}
       </section>
 
