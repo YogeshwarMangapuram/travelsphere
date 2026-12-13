@@ -17,8 +17,11 @@ import {
   AlertTriangle,
   IndianRupee,
   Save,
+  MessageCircle,
+  Mail,
 } from 'lucide-react';
 import {
+  getAllGuides,
   getAllBookings,
   updateBookingStatus,
   markGuideBookingsRead,
@@ -27,6 +30,16 @@ import {
   getCloudSyncStatus,
   registerOrUpdateGuide,
 } from '../lib/guideStore';
+
+function extractTravelerPhone(bk) {
+  if (bk.travelerPhone) return bk.travelerPhone;
+  const match = String(bk.notes || '').match(/\[Phone:\s*([^\]]+)\]/);
+  return match ? match[1].trim() : '';
+}
+
+function cleanDigits(p) {
+  return String(p || '').replace(/[^\d]/g, '');
+}
 
 export default function Profile({ user, onUserUpdate, onLogout, savedIds = [], tripIds = [] }) {
   const [searchParams] = useSearchParams();
@@ -44,6 +57,7 @@ export default function Profile({ user, onUserUpdate, onLogout, savedIds = [], t
 
   // Guide editable profile state
   const [guidePrice, setGuidePrice] = useState(user?.price || 800);
+  const [guidePhone, setGuidePhone] = useState(user?.phone || '+91 98491 10101');
   const [guideLocation, setGuideLocation] = useState(user?.location || 'Warangal & Hanamkonda');
   const [guideBio, setGuideBio] = useState(user?.bio || '');
   const [savedBanner, setSavedBanner] = useState('');
@@ -51,6 +65,7 @@ export default function Profile({ user, onUserUpdate, onLogout, savedIds = [], t
   useEffect(() => {
     if (user?.role === 'guide') {
       setGuidePrice(user.price || 800);
+      setGuidePhone(user.phone || '+91 98491 10101');
       setGuideLocation(user.location || 'Warangal & Hanamkonda');
       setGuideBio(user.bio || '');
     }
@@ -90,12 +105,13 @@ export default function Profile({ user, onUserUpdate, onLogout, savedIds = [], t
     const updatedGuide = {
       ...user,
       price: Number(guidePrice) || 800,
+      phone: guidePhone.trim() || '+91 98491 10101',
       location: guideLocation.trim() || 'Warangal & Hanamkonda',
       bio: guideBio.trim(),
     };
     await registerOrUpdateGuide(updatedGuide);
     if (onUserUpdate) onUserUpdate(updatedGuide);
-    setSavedBanner('Guide rate & profile synced to live directory!');
+    setSavedBanner('Guide rate & contact info synced to live directory!');
     setTimeout(() => setSavedBanner(''), 3000);
   };
 
@@ -140,7 +156,7 @@ export default function Profile({ user, onUserUpdate, onLogout, savedIds = [], t
             to="/login"
             className="inline-block bg-[#123D35] text-[#F6F4EE] text-xs font-extrabold px-6 py-3.5 rounded-xl"
           >
-            Open Traveler & Guide Portal
+            Open Traveler &amp; Guide Portal
           </Link>
         </div>
       </div>
@@ -257,7 +273,7 @@ export default function Profile({ user, onUserUpdate, onLogout, savedIds = [], t
                       Incoming Traveler Bookings ({guideBookings.length})
                     </h2>
                     <p className="text-xs text-[#123D35]/65">
-                      Manage requests sent to Guide ID <strong>{user.id}</strong>
+                      Manage requests &amp; contact travelers directly for Guide ID <strong>{user.id}</strong>
                     </p>
                   </div>
                 </div>
@@ -270,70 +286,106 @@ export default function Profile({ user, onUserUpdate, onLogout, savedIds = [], t
                 <div className="bg-[#F6F4EE] rounded-2xl p-8 text-center space-y-2">
                   <p className="text-sm font-extrabold text-[#123D35]">No booking requests yet</p>
                   <p className="text-xs text-[#123D35]/65">
-                    When travelers book your Guide ID ({user.id}), requests appear here automatically within 4 seconds.
+                    When travelers book your Guide ID ({user.id}), their itinerary and contact details appear here automatically.
                   </p>
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {guideBookings.map((bk) => (
-                    <div
-                      key={bk.id}
-                      className="bg-[#F6F4EE] rounded-2xl p-4 sm:p-5 border border-[#123D35]/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                    >
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-mono font-extrabold text-[#123D35]">
-                            #{bk.id}
-                          </span>
-                          <span
-                            className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-full ${
-                              bk.status === 'Accepted'
-                                ? 'bg-emerald-700 text-white'
-                                : bk.status === 'Declined'
-                                ? 'bg-red-600 text-white'
-                                : 'bg-[#DDAA62] text-[#123D35]'
-                            }`}
-                          >
-                            {bk.status}
-                          </span>
-                        </div>
-                        <h3 className="text-base font-extrabold text-[#123D35]">
-                          Traveler: {bk.travelerName}
-                        </h3>
-                        <p className="text-xs text-[#123D35]/75 flex flex-wrap items-center gap-3">
-                          <span className="flex items-center gap-1">
-                            <Calendar className="w-3.5 h-3.5 text-[#123D35]" /> {bk.date}
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <Users className="w-3.5 h-3.5 text-[#123D35]" /> {bk.guests} Guests
-                          </span>
-                          <span className="font-bold">Fee: ₹{bk.totalFee}</span>
-                        </p>
-                        {bk.notes && (
-                          <p className="text-xs text-[#123D35]/70 flex items-center gap-1 pt-1">
-                            <MapPin className="w-3.5 h-3.5 text-[#DDAA62] shrink-0" /> {bk.notes}
+                  {guideBookings.map((bk) => {
+                    const tPhone = extractTravelerPhone(bk);
+                    const cleanNotes = String(bk.notes || '')
+                      .replace(/\[Phone:[^\]]+\]/g, '')
+                      .trim();
+                    return (
+                      <div
+                        key={bk.id}
+                        className="bg-[#F6F4EE] rounded-2xl p-4 sm:p-5 border border-[#123D35]/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-mono font-extrabold text-[#123D35]">
+                              #{bk.id}
+                            </span>
+                            <span
+                              className={`text-[11px] font-extrabold px-2.5 py-0.5 rounded-full ${
+                                bk.status === 'Accepted'
+                                  ? 'bg-emerald-700 text-white'
+                                  : bk.status === 'Declined'
+                                  ? 'bg-red-600 text-white'
+                                  : 'bg-[#DDAA62] text-[#123D35]'
+                              }`}
+                            >
+                              {bk.status}
+                            </span>
+                          </div>
+                          <h3 className="text-base font-extrabold text-[#123D35]">
+                            Traveler: {bk.travelerName}
+                          </h3>
+                          <p className="text-xs text-[#123D35]/75 flex flex-wrap items-center gap-3">
+                            <span className="flex items-center gap-1">
+                              <Calendar className="w-3.5 h-3.5 text-[#123D35]" /> {bk.date}
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <Users className="w-3.5 h-3.5 text-[#123D35]" /> {bk.guests} Guests
+                            </span>
+                            <span className="font-bold">Fee: ₹{bk.totalFee}</span>
                           </p>
-                        )}
-                      </div>
+                          {cleanNotes && (
+                            <p className="text-xs text-[#123D35]/75 flex items-center gap-1">
+                              <MapPin className="w-3.5 h-3.5 text-[#DDAA62] shrink-0" /> {cleanNotes}
+                            </p>
+                          )}
 
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => updateBookingStatus(bk.id, 'Accepted')}
-                          className="bg-[#123D35] hover:bg-[#0B2621] text-white text-xs font-extrabold px-4 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <CheckCircle2 className="w-4 h-4 text-[#DDAA62]" /> Accept
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => updateBookingStatus(bk.id, 'Declined')}
-                          className="bg-white hover:bg-red-50 text-red-700 border border-red-200 text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <XCircle className="w-4 h-4" /> Decline
-                        </button>
+                          {/* Traveler Direct Contact Bar for Guide */}
+                          <div className="flex flex-wrap items-center gap-2 pt-1.5">
+                            {tPhone && (
+                              <>
+                                <a
+                                  href={`tel:${tPhone}`}
+                                  className="inline-flex items-center gap-1 bg-white text-[#123D35] border border-[#123D35]/15 text-[11px] font-extrabold px-2.5 py-1 rounded-lg"
+                                >
+                                  <PhoneCall className="w-3 h-3 text-[#DDAA62]" /> {tPhone}
+                                </a>
+                                <a
+                                  href={`https://wa.me/${cleanDigits(tPhone)}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 bg-emerald-700 text-white text-[11px] font-extrabold px-2.5 py-1 rounded-lg"
+                                >
+                                  <MessageCircle className="w-3 h-3" /> WhatsApp Traveler
+                                </a>
+                              </>
+                            )}
+                            {bk.travelerEmail && (
+                              <a
+                                href={`mailto:${bk.travelerEmail}`}
+                                className="inline-flex items-center gap-1 bg-white text-[#123D35] border border-[#123D35]/15 text-[11px] font-bold px-2.5 py-1 rounded-lg"
+                              >
+                                <Mail className="w-3 h-3 text-[#DDAA62]" /> {bk.travelerEmail}
+                              </a>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => updateBookingStatus(bk.id, 'Accepted')}
+                            className="bg-[#123D35] hover:bg-[#0B2621] text-white text-xs font-extrabold px-4 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <CheckCircle2 className="w-4 h-4 text-[#DDAA62]" /> Accept
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => updateBookingStatus(bk.id, 'Declined')}
+                            className="bg-white hover:bg-red-50 text-red-700 border border-red-200 text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <XCircle className="w-4 h-4" /> Decline
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -348,10 +400,10 @@ export default function Profile({ user, onUserUpdate, onLogout, savedIds = [], t
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-lg font-extrabold text-[#123D35]">
-                    Guide Service Settings & Daily Rate
+                    Guide Service Settings, Rate &amp; Contact
                   </h2>
                   <p className="text-xs text-[#123D35]/65">
-                    Updates shown to travelers browsing your guide listing
+                    Shown to travelers browsing your guide listing and bookings
                   </p>
                 </div>
                 {savedBanner && (
@@ -361,7 +413,7 @@ export default function Profile({ user, onUserUpdate, onLogout, savedIds = [], t
                 )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-[#123D35] mb-1">
                     Daily Fee (₹ INR)
@@ -378,6 +430,17 @@ export default function Profile({ user, onUserUpdate, onLogout, savedIds = [], t
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-[#123D35] mb-1">
+                    Phone / WhatsApp
+                  </label>
+                  <input
+                    type="tel"
+                    value={guidePhone}
+                    onChange={(e) => setGuidePhone(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#123D35]/20 text-sm text-[#123D35]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#123D35] mb-1">
                     Operating Circuit / Base Area
                   </label>
                   <input
@@ -391,7 +454,7 @@ export default function Profile({ user, onUserUpdate, onLogout, savedIds = [], t
 
               <div>
                 <label className="block text-xs font-bold text-[#123D35] mb-1">
-                  Expertise & Tour Bio
+                  Expertise &amp; Tour Bio
                 </label>
                 <textarea
                   rows={2}
@@ -441,32 +504,65 @@ export default function Profile({ user, onUserUpdate, onLogout, savedIds = [], t
               </p>
             ) : (
               <div className="space-y-2.5">
-                {travelerBookings.map((bk) => (
-                  <div
-                    key={bk.id}
-                    className="bg-[#F6F4EE] p-4 rounded-2xl flex items-center justify-between gap-3"
-                  >
-                    <div>
-                      <h3 className="text-sm font-extrabold text-[#123D35]">
-                        {bk.guideName} ({bk.guideId})
-                      </h3>
-                      <p className="text-xs text-[#123D35]/70">
-                        Date: {bk.date} · {bk.guests} Guests · ₹{bk.totalFee}
-                      </p>
-                    </div>
-                    <span
-                      className={`text-xs font-extrabold px-3 py-1 rounded-full ${
-                        bk.status === 'Accepted'
-                          ? 'bg-emerald-700 text-white'
-                          : bk.status === 'Declined'
-                          ? 'bg-red-600 text-white'
-                          : 'bg-[#DDAA62] text-[#123D35]'
-                      }`}
+                {travelerBookings.map((bk) => {
+                  const gObj = getAllGuides().find((g) => g.id === bk.guideId);
+                  const gPhone = bk.guidePhone || gObj?.phone || '+91 98491 10101';
+                  const gEmail = bk.guideEmail || gObj?.email;
+                  return (
+                    <div
+                      key={bk.id}
+                      className="bg-[#F6F4EE] p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
-                      {bk.status}
-                    </span>
-                  </div>
-                ))}
+                      <div className="space-y-1">
+                        <h3 className="text-sm font-extrabold text-[#123D35]">
+                          {bk.guideName} ({bk.guideId})
+                        </h3>
+                        <p className="text-xs text-[#123D35]/70">
+                          Date: {bk.date} · {bk.guests} Guests · ₹{bk.totalFee}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          {gPhone && (
+                            <>
+                              <a
+                                href={`tel:${gPhone}`}
+                                className="inline-flex items-center gap-1 bg-white text-[#123D35] border border-[#123D35]/15 text-[11px] font-extrabold px-2.5 py-1 rounded-lg"
+                              >
+                                <PhoneCall className="w-3 h-3 text-[#DDAA62]" /> {gPhone}
+                              </a>
+                              <a
+                                href={`https://wa.me/${cleanDigits(gPhone)}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 bg-emerald-700 text-white text-[11px] font-extrabold px-2.5 py-1 rounded-lg"
+                              >
+                                <MessageCircle className="w-3 h-3" /> WhatsApp Guide
+                              </a>
+                            </>
+                          )}
+                          {gEmail && (
+                            <a
+                              href={`mailto:${gEmail}`}
+                              className="inline-flex items-center gap-1 bg-white text-[#123D35] border border-[#123D35]/15 text-[11px] font-bold px-2.5 py-1 rounded-lg"
+                            >
+                              <Mail className="w-3 h-3 text-[#DDAA62]" /> {gEmail}
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                      <span
+                        className={`text-xs font-extrabold px-3 py-1 rounded-full self-start sm:self-center ${
+                          bk.status === 'Accepted'
+                            ? 'bg-emerald-700 text-white'
+                            : bk.status === 'Declined'
+                            ? 'bg-red-600 text-white'
+                            : 'bg-[#DDAA62] text-[#123D35]'
+                        }`}
+                      >
+                        {bk.status}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -480,10 +576,10 @@ export default function Profile({ user, onUserUpdate, onLogout, savedIds = [], t
                 </div>
                 <div>
                   <span className="text-[11px] font-extrabold uppercase tracking-wider text-red-700">
-                    Offline Ready · Greater Warangal & Mulugu Safety
+                    Offline Ready · Greater Warangal &amp; Mulugu Safety
                   </span>
                   <h2 className="text-lg sm:text-xl font-extrabold text-[#123D35]">
-                    Digital Tourist Pass & Emergency SOS
+                    Digital Tourist Pass &amp; Emergency SOS
                   </h2>
                 </div>
               </div>
@@ -568,7 +664,7 @@ export default function Profile({ user, onUserUpdate, onLogout, savedIds = [], t
               >
                 <div>
                   <span className="text-xs font-extrabold text-[#123D35] block">Emergency Ambulance</span>
-                  <span className="text-[11px] text-[#123D35]/65">MGM & Hanamkonda</span>
+                  <span className="text-[11px] text-[#123D35]/65">MGM &amp; Hanamkonda</span>
                 </div>
                 <span className="inline-flex items-center gap-1 bg-[#123D35] text-white text-xs font-extrabold px-3 py-1.5 rounded-xl">
                   <PhoneCall className="w-3.5 h-3.5 text-[#DDAA62]" /> 108

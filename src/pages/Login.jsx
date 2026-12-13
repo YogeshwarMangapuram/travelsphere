@@ -44,6 +44,7 @@ export default function Login({ onLogin }) {
   const [location, setLocation] = useState('Hanamkonda & Fort Warangal');
   const [languages, setLanguages] = useState('Telugu, English, Hindi');
   const [price, setPrice] = useState('800');
+  const [guidePhone, setGuidePhone] = useState('');
   const [bio, setBio] = useState(
     'Verified Warangal local guide offering personalized heritage walks, temple history, and local food trails.'
   );
@@ -305,6 +306,7 @@ export default function Login({ onLogin }) {
           .map((l) => l.trim())
           .filter(Boolean),
         tags: [specialty, 'Warangal Fort', 'Thousand Pillar Temple'],
+        phone: guidePhone.trim() || '+91 98491 10101',
         price: Number(price) || 800,
         rating: '5.0',
         reviews: 1,
@@ -676,9 +678,20 @@ export default function Login({ onLogin }) {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[#123D35] mb-1">
-                  Languages & Expertise Bio
-                </label>
+                <div className="mb-3">
+                <label className="block text-xs font-bold text-[#123D35] mb-1">Contact Phone / WhatsApp</label>
+                <input
+                  type="tel"
+                  required
+                  value={guidePhone}
+                  onChange={(e) => setGuidePhone(e.target.value)}
+                  placeholder="+91 98491 XXXXX"
+                  className="w-full px-3.5 py-2 rounded-xl border border-[#123D35]/20 text-sm text-[#123D35]"
+                />
+              </div>
+              <label className="block text-xs font-bold text-[#123D35] mb-1">
+                Languages & Expertise Bio
+              </label>
                 <textarea
                   rows={2}
                   value={bio}

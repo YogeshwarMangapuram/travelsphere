@@ -114,6 +114,11 @@ export default function Planner({ tripIds, setTripIds }) {
   const [travelers, setTravelers] = useState(2);
   const [transport, setTransport] = useState('auto');
   const [includeGuide, setIncludeGuide] = useState(false);
+  const [startDate, setStartDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return d.toISOString().split("T")[0];
+  });
   const [startHubId, setStartHubId] = useState('kazipet');
   const [customGps, setCustomGps] = useState(null);
   const [gpsStatus, setGpsStatus] = useState('');
@@ -241,8 +246,8 @@ export default function Planner({ tripIds, setTripIds }) {
 
   const perPersonTicketSum = stops.reduce((acc, s) => acc + parseEntryFee(s.entryFee), 0);
   const ticketsTotal = perPersonTicketSum * travelers;
-  const guideCost = includeGuide && stops.length > 0 ? 800 * Math.max(1, totalDays) : 0;
-  const grandTotal = transportCost + ticketsTotal + guideCost;
+  const guideCost = 0;
+  const grandTotal = transportCost + ticketsTotal;
   const perPersonSplit = Math.round(grandTotal / Math.max(1, travelers));
 
   const fullRouteMapUrl = useMemo(() => {
@@ -483,11 +488,11 @@ export default function Planner({ tripIds, setTripIds }) {
                     includeGuide ? 'text-white/75' : 'text-[#123D35]/65'
                   }`}
                 >
-                  ₹800/day × {Math.max(1, totalDays)} {totalDays > 1 ? 'days' : 'day'}
+                  {includeGuide ? 'Selected · Choose guide below' : 'Optional · Rates vary by guide'}
                 </span>
               </div>
               <span className="text-xs font-extrabold">
-                {includeGuide ? `+ ₹${800 * Math.max(1, totalDays)}` : 'Optional'}
+                {includeGuide ? 'Added ✓' : 'Optional'}
               </span>
             </button>
           </div>
@@ -530,7 +535,28 @@ export default function Planner({ tripIds, setTripIds }) {
             {includeGuide && (
               <Link
                 to="/guides"
-                className="bg-[#123D35] text-[#F6F4EE] text-xs font-extrabold px-4 py-2 rounded-xl hover:bg-[#0B2621] transition"
+                state={{
+                  fromPlanner: true,
+                  date: startDate,
+                  guests: String(travelers),
+                  days: Math.max(1, totalDays),
+                  origin: origin.label,
+                  places: stops.map((s) => s.name).join(', '),
+                }}
+                onClick={() => {
+                  localStorage.setItem(
+                    'ts_pending_trip_context',
+                    JSON.stringify({
+                      fromPlanner: true,
+                      date: startDate,
+                      guests: String(travelers),
+                      days: Math.max(1, totalDays),
+                      origin: origin.label,
+                      places: stops.map((s) => s.name).join(', '),
+                    })
+                  );
+                }}
+                className="bg-[#123D35] text-[#F6F4EE] text-xs font-extrabold px-4 py-2.5 rounded-xl hover:bg-[#0B2621] transition"
               >
                 Book Verified Guide Now →
               </Link>
