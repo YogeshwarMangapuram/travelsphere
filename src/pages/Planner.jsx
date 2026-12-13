@@ -498,7 +498,7 @@ export default function Planner({ tripIds, setTripIds }) {
           </div>
 
           {/* Cost Breakdown Strip */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 text-xs">
             <div className="bg-[#F6F4EE]/70 px-3.5 py-2.5 rounded-xl">
               <span className="text-[#123D35]/60 block">Entry Tickets ({travelers}×)</span>
               <strong className="text-[#123D35] text-sm">₹{ticketsTotal}</strong>
@@ -509,12 +509,7 @@ export default function Planner({ tripIds, setTripIds }) {
               </span>
               <strong className="text-[#123D35] text-sm">₹{transportCost}</strong>
             </div>
-            <div className="bg-[#F6F4EE]/70 px-3.5 py-2.5 rounded-xl">
-              <span className="text-[#123D35]/60 block">
-                Local Guide ({Math.max(1, totalDays)}d)
-              </span>
-              <strong className="text-[#123D35] text-sm">₹{guideCost}</strong>
-            </div>
+            
             <div className="bg-[#DDAA62]/25 px-3.5 py-2.5 rounded-xl">
               <span className="text-[#123D35]/75 block font-semibold">Total Group Budget</span>
               <strong className="text-[#123D35] text-sm font-extrabold">₹{grandTotal}</strong>
