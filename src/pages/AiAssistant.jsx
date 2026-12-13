@@ -56,6 +56,169 @@ function findMentionedDestination(rawQuery) {
   );
 }
 
+// Inline formatter for **bold** and `code`
+function renderInline(text) {
+  const tokens = String(text).split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return tokens.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return (
+        <strong key={idx} className="font-extrabold text-[#123D35]">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('`') && part.endsWith('`')) {
+      return (
+        <code
+          key={idx}
+          className="bg-[#123D35]/10 text-[#123D35] px-1.5 py-0.5 rounded text-[11px] font-mono"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <span key={idx}>{part}</span>;
+  });
+}
+
+// Full Markdown block formatter (Tables, Headings, Bullets, Numbered Lists, Dividers)
+function FormattedMessage({ text }) {
+  const lines = String(text || '').split('\n');
+  const blocks = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+    const trimmed = line.trim();
+
+    if (!trimmed) {
+      i += 1;
+      continue;
+    }
+
+    // Horizontal rule
+    if (/^---+$/.test(trimmed)) {
+      blocks.push(<hr key={`hr-${i}`} className="border-[#123D35]/10 my-2.5" />);
+      i += 1;
+      continue;
+    }
+
+    // Markdown Table block
+    if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+      const tableLines = [];
+      while (i < lines.length && lines[i].trim().startsWith('|') && lines[i].trim().endsWith('|')) {
+        tableLines.push(lines[i].trim());
+        i += 1;
+      }
+      const parsedRows = tableLines
+        .filter((row) => !/^\|[\s:-]+\|$/.test(row.replace(/\|/g, '|').replace(/[^|:\s-]/g, 'x')) && !/^\|(\s*:?-+:?\s*\|)+$/.test(row))
+        .map((row) =>
+          row
+            .slice(1, -1)
+            .split('|')
+            .map((cell) => cell.trim())
+        );
+
+      if (parsedRows.length > 0) {
+        const [header, ...body] = parsedRows;
+        blocks.push(
+          <div
+            key={`tbl-${i}`}
+            className="overflow-x-auto my-2.5 rounded-xl border border-[#123D35]/15 bg-white shadow-2xs"
+          >
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-[#123D35] text-[#F6F4EE]">
+                  {header.map((col, cIdx) => (
+                    <th key={cIdx} className="px-3 py-2 font-extrabold whitespace-nowrap">
+                      {col.replace(/\*\*/g, '')}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#123D35]/10">
+                {body.map((row, rIdx) => (
+                  <tr key={rIdx} className={rIdx % 2 === 1 ? 'bg-[#F6F4EE]/60' : 'bg-white'}>
+                    {row.map((cell, cIdx) => (
+                      <td key={cIdx} className="px-3 py-2 align-top text-[#123D35]/90">
+                        {renderInline(cell)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+        continue;
+      }
+    }
+
+    // Headings (#, ##, ###)
+    const headingMatch = trimmed.match(/^(#{1,4})\s+(.*)$/);
+    if (headingMatch) {
+      blocks.push(
+        <h3
+          key={`h-${i}`}
+          className="text-sm sm:text-base font-extrabold text-[#123D35] pt-2 pb-0.5"
+        >
+          {renderInline(headingMatch[2])}
+        </h3>
+      );
+      i += 1;
+      continue;
+    }
+
+    // Bullet list items (- or * or •)
+    if (/^[-*•]\s+/.test(trimmed)) {
+      const items = [];
+      while (i < lines.length && /^[-*•]\s+/.test(lines[i].trim())) {
+        items.push(lines[i].trim().replace(/^[-*•]\s+/, ''));
+        i += 1;
+      }
+      blocks.push(
+        <ul key={`ul-${i}`} className="list-disc pl-5 space-y-1 my-1.5">
+          {items.map((item, idx) => (
+            <li key={idx} className="leading-relaxed">
+              {renderInline(item)}
+            </li>
+          ))}
+        </ul>
+      );
+      continue;
+    }
+
+    // Numbered list items (1. 2. ...)
+    if (/^\d+\.\s+/.test(trimmed)) {
+      const items = [];
+      while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+        items.push(lines[i].trim().replace(/^\d+\.\s+/, ''));
+        i += 1;
+      }
+      blocks.push(
+        <ol key={`ol-${i}`} className="list-decimal pl-5 space-y-1 my-1.5">
+          {items.map((item, idx) => (
+            <li key={idx} className="leading-relaxed">
+              {renderInline(item)}
+            </li>
+          ))}
+        </ol>
+      );
+      continue;
+    }
+
+    // Regular paragraph
+    blocks.push(
+      <p key={`p-${i}`} className="leading-relaxed my-1">
+        {renderInline(trimmed)}
+      </p>
+    );
+    i += 1;
+  }
+
+  return <div className="space-y-1">{blocks}</div>;
+}
+
 export default function AiAssistant() {
   const [lang, setLang] = useState('en');
   const [input, setInput] = useState('');
@@ -80,7 +243,7 @@ export default function AiAssistant() {
   const speakText = (text) => {
     if (!('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text.replace(/[•*#`]/g, ''));
+    const utter = new SpeechSynthesisUtterance(text.replace(/[•*#`|:-]/g, ' '));
     utter.lang = lang === 'te' ? 'te-IN' : 'en-IN';
     window.speechSynthesis.speak(utter);
   };
@@ -217,7 +380,7 @@ export default function AiAssistant() {
       {/* Chat Feed */}
       <div
         ref={feedRef}
-        className="bg-white rounded-3xl border border-[#123D35]/10 p-5 sm:p-6 min-h-[320px] max-h-[480px] overflow-y-auto space-y-4 shadow-xs"
+        className="bg-white rounded-3xl border border-[#123D35]/10 p-5 sm:p-6 min-h-[340px] max-h-[540px] overflow-y-auto space-y-4 shadow-xs"
       >
         {messages.map((msg, idx) => (
           <div
@@ -227,13 +390,17 @@ export default function AiAssistant() {
             }`}
           >
             <div
-              className={`max-w-[90%] sm:max-w-[82%] rounded-2xl px-4 py-3 text-xs sm:text-sm whitespace-pre-line leading-relaxed ${
+              className={`max-w-[94%] sm:max-w-[86%] rounded-2xl px-4 py-3.5 text-xs sm:text-sm leading-relaxed ${
                 msg.sender === 'user'
                   ? 'bg-[#123D35] text-white font-medium'
                   : 'bg-[#F6F4EE] text-[#123D35] border border-[#123D35]/10'
               }`}
             >
-              <div>{msg.text}</div>
+              {msg.sender === 'ai' ? (
+                <FormattedMessage text={msg.text} />
+              ) : (
+                <div>{msg.text}</div>
+              )}
 
               {msg.sender === 'ai' && (
                 <div className="mt-3 pt-2.5 border-t border-[#123D35]/10 flex flex-wrap items-center justify-between gap-2">
