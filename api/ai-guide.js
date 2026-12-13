@@ -47,7 +47,7 @@ ${catalogSummary}`;
       return res.status(400).json({ error: 'Conversation must start with a user message' });
     }
 
-    const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+    const models = ["gemini-3.8-flash", "gemini-2.5-flash"];
     let lastError = 'Upstream Gemini API error';
 
     for (const model of models) {

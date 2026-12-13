@@ -35,8 +35,8 @@ const SUGGESTIONS = [
     te: 'వరంగల్ కోట కోసం ఒక మంచి ఇన్‌స్టాగ్రామ్ క్యాప్షన్ రాయండి',
   },
   {
-    en: 'Explain binary search in Python with a quick example',
-    te: 'పైథాన్‌లో బైనరీ సెర్చ్ గురించి చిన్న ఉదాహరణతో వివరించండి',
+    en: 'Best sunset spots & famous Telangana food in Warangal?',
+    te: 'వరంగల్‌లో ఉత్తమ సూర్యాస్తమయ ప్రదేశాలు & ప్రసిద్ధ వంటకాలు ఏవి?',
   },
 ];
 
